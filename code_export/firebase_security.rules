@@ -1,0 +1,262 @@
+// ==========================================================================
+// FILE: firestore.rules
+// ==========================================================================
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'aqeelahmadgill0@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isVerifiedAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalUrl(val) {
+      return val is string
+        && val.size() <= 300
+        && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'fullName',
+          'email',
+          'company',
+          'website',
+          'projectType',
+          'collaboration',
+          'budget',
+          'message',
+          'status',
+          'privateNotes',
+          'idempotencyKey',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName',
+          'email',
+          'company',
+          'website',
+          'projectType',
+          'collaboration',
+          'budget',
+          'message',
+          'status',
+          'privateNotes',
+          'idempotencyKey',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.company is string && data.company.size() <= 120
+        && isOptionalUrl(data.website)
+        && data.projectType is string && data.projectType in [
+          'Short-form video',
+          'Long-form video',
+          'Social media content',
+          'Promotional video',
+          'Visual storytelling',
+          'Something else'
+        ]
+        && data.collaboration is string && data.collaboration.size() <= 80
+        && data.budget is string && data.budget.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 5000
+        && data.status is string && data.status in [
+          'new',
+          'contacted',
+          'in_discussion',
+          'won',
+          'archived',
+          'read',
+          'replied'
+        ]
+        && data.privateNotes is string && data.privateNotes.size() <= 4000
+        && isValidId(data.idempotencyKey) && data.idempotencyKey.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAvailabilityPreset(data) {
+      return data.keys().hasAll([
+          'name',
+          'displayText',
+          'indicatorColor',
+          'supportingMessage',
+          'sortOrder',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'displayText',
+          'indicatorColor',
+          'supportingMessage',
+          'sortOrder',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.displayText is string && data.displayText.size() >= 1 && data.displayText.size() <= 120
+        && data.indicatorColor is string && data.indicatorColor.size() == 7 && data.indicatorColor.matches('^#[0-9A-Fa-f]{6}$')
+        && data.supportingMessage is string && data.supportingMessage.size() <= 240
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'currentStatusId',
+          'temporaryEnabled',
+          'temporaryStatusId',
+          'temporaryStartAt',
+          'temporaryEndAt',
+          'temporaryTimezone',
+          'instagram',
+          'linkedin',
+          'facebook',
+          'behance',
+          'x',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'currentStatusId',
+          'temporaryEnabled',
+          'temporaryStatusId',
+          'temporaryStartAt',
+          'temporaryEndAt',
+          'temporaryTimezone',
+          'temporaryMessage',
+          'instagram',
+          'linkedin',
+          'facebook',
+          'behance',
+          'x',
+          'updatedAt'
+        ])
+        && data.currentStatusId is string && data.currentStatusId.size() <= 128
+        && data.temporaryEnabled is bool
+        && data.temporaryStatusId is string && data.temporaryStatusId.size() <= 128
+        && data.temporaryStartAt is string && data.temporaryStartAt.size() <= 64
+        && data.temporaryEndAt is string && data.temporaryEndAt.size() <= 64
+        && data.temporaryTimezone is string && data.temporaryTimezone.size() <= 64
+        && (!('temporaryMessage' in data) || (data.temporaryMessage is string && data.temporaryMessage.size() <= 240))
+        && isOptionalUrl(data.instagram)
+        && isOptionalUrl(data.linkedin)
+        && isOptionalUrl(data.facebook)
+        && isOptionalUrl(data.behance)
+        && isOptionalUrl(data.x)
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().privateNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().idempotencyKey == inquiryId;
+      allow update: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'privateNotes', 'updatedAt']);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    match /availabilityPresets/{presetId} {
+      allow get: if isValidId(presetId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isValidId(presetId)
+        && isValidAvailabilityPreset(incoming())
+        && isAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(presetId)
+        && isValidAvailabilityPreset(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'displayText',
+          'indicatorColor',
+          'supportingMessage',
+          'sortOrder',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(presetId) && isAdmin();
+    }
+
+    match /siteSettings/{settingId} {
+      allow get: if settingId == 'studio';
+      allow list: if false;
+      allow create: if settingId == 'studio'
+        && isValidSiteSettings(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow update: if settingId == 'studio'
+        && isValidSiteSettings(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'currentStatusId',
+          'temporaryEnabled',
+          'temporaryStatusId',
+          'temporaryStartAt',
+          'temporaryEndAt',
+          'temporaryTimezone',
+          'temporaryMessage',
+          'instagram',
+          'linkedin',
+          'facebook',
+          'behance',
+          'x',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registry document marking an authenticated UID as a studio administrator.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Project inquiry submitted from the public contact form.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "projectType": {
+          "type": "string",
+          "enum": [
+            "Short-form video",
+            "Long-form video",
+            "Social media content",
+            "Promotional video",
+            "Visual storytelling",
+            "Something else"
+          ]
+        },
+        "collaboration": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "budget": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "in_discussion", "won", "archived", "read", "replied"]
+        },
+        "privateNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "email",
+        "company",
+        "website",
+        "projectType",
+        "collaboration",
+        "budget",
+        "message",
+        "status",
+        "privateNotes",
+        "idempotencyKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AvailabilityPreset": {
+      "title": "AvailabilityPreset",
+      "description": "Reusable availability badge preset displayed on the public contact section.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "displayText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "indicatorColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "supportingMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "displayText",
+        "indicatorColor",
+        "supportingMessage",
+        "sortOrder",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Studio configuration storing current availability status, optional temporary override, and social URLs.",
+      "type": "object",
+      "properties": {
+        "currentStatusId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "temporaryEnabled": {
+          "type": "boolean"
+        },
+        "temporaryStatusId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "temporaryStartAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "temporaryEndAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "temporaryTimezone": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "temporaryMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "instagram": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "linkedin": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "facebook": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "behance": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "x": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "currentStatusId",
+        "temporaryEnabled",
+        "temporaryStatusId",
+        "temporaryStartAt",
+        "temporaryEndAt",
+        "temporaryTimezone",
+        "instagram",
+        "linkedin",
+        "facebook",
+        "behance",
+        "x",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Studio admin UID lookup registry."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Publicly writable, admin-only readable contact form submissions."
+    },
+    "/availabilityPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/AvailabilityPreset" },
+      "description": "Availability status presets; active ones are publicly readable, all managed by admin."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Singleton studio settings document at /siteSettings/studio."
+    }
+  }
+}

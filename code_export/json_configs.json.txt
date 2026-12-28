@@ -1,0 +1,360 @@
+// ==========================================================================
+// FILE: package.json
+// ==========================================================================
+{
+  "name": "react-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "vite build",
+    "start": "node server.ts",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@google/genai": "^2.4.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "eslint": "^10.17.0",
+    "express": "^4.21.2",
+    "firebase": "^13.5.1",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
+  }
+}
+
+
+// ==========================================================================
+// FILE: tsconfig.json
+// ==========================================================================
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "module": "ESNext",
+    "types": ["vite/client"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "allowJs": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    },
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "exclude": ["dist", "code_export"]
+}
+
+
+// ==========================================================================
+// FILE: metadata.json
+// ==========================================================================
+{
+  "name": "Aqeel Ahmad | Video Editor — aqeel creates",
+  "description": "Explore the video editing portfolio of Aqeel Ahmad. Discover short-form and long-form video projects, creative storytelling, and professional editing services.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
+
+// ==========================================================================
+// FILE: firebase-blueprint.json
+// ==========================================================================
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registry document marking an authenticated UID as a studio administrator.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Project inquiry submitted from the public contact form.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "projectType": {
+          "type": "string",
+          "enum": [
+            "Short-form video",
+            "Long-form video",
+            "Social media content",
+            "Promotional video",
+            "Visual storytelling",
+            "Something else"
+          ]
+        },
+        "collaboration": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "budget": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "in_discussion", "won", "archived", "read", "replied"]
+        },
+        "privateNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "email",
+        "company",
+        "website",
+        "projectType",
+        "collaboration",
+        "budget",
+        "message",
+        "status",
+        "privateNotes",
+        "idempotencyKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AvailabilityPreset": {
+      "title": "AvailabilityPreset",
+      "description": "Reusable availability badge preset displayed on the public contact section.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "displayText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "indicatorColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "supportingMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "displayText",
+        "indicatorColor",
+        "supportingMessage",
+        "sortOrder",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Studio configuration storing current availability status, optional temporary override, and social URLs.",
+      "type": "object",
+      "properties": {
+        "currentStatusId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "temporaryEnabled": {
+          "type": "boolean"
+        },
+        "temporaryStatusId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "temporaryStartAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "temporaryEndAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "temporaryTimezone": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "temporaryMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "instagram": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "linkedin": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "facebook": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "behance": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "x": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "currentStatusId",
+        "temporaryEnabled",
+        "temporaryStatusId",
+        "temporaryStartAt",
+        "temporaryEndAt",
+        "temporaryTimezone",
+        "instagram",
+        "linkedin",
+        "facebook",
+        "behance",
+        "x",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Studio admin UID lookup registry."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Publicly writable, admin-only readable contact form submissions."
+    },
+    "/availabilityPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/AvailabilityPreset" },
+      "description": "Availability status presets; active ones are publicly readable, all managed by admin."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Singleton studio settings document at /siteSettings/studio."
+    }
+  }
+}
+
+
+// ==========================================================================
+// FILE: firebase-applet-config.json
+// ==========================================================================
+{
+  "projectId": "gen-lang-client-0977836831",
+  "appId": "1:680432192610:web:19dc0363b2d356c000553b",
+  "apiKey": "YOUR_FIREBASE_API_KEY",
+  "authDomain": "gen-lang-client-0977836831.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-338437a1-68a2-4bb3-8d33-407df6adb8e9",
+  "storageBucket": "gen-lang-client-0977836831.firebasestorage.app",
+  "messagingSenderId": "680432192610",
+  "measurementId": "",
+  "oAuthClientId": "680432192610-1e4agj443ield127jg2bvs44mir1vd2d.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
+}
