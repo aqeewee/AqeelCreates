@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Pause,
+  Play,
   Volume1,
   Volume2,
   VolumeX,
@@ -26,8 +28,10 @@ interface CarouselSlideVideoProps {
   src: string;
   title: string;
   isActive: boolean;
+  shouldPlay: boolean;
   muted: boolean;
   volume: number;
+  onTogglePlay: () => void;
   onError: () => void;
 }
 
@@ -35,8 +39,10 @@ function CarouselSlideVideo({
   src,
   title,
   isActive,
+  shouldPlay,
   muted,
   volume,
+  onTogglePlay,
   onError,
 }: CarouselSlideVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -50,6 +56,8 @@ function CarouselSlideVideo({
     el.volume = safeVolume;
 
     if (isActive) {
+      // Only reset to the start when this slide becomes the front active video.
+      // Scrolling out and back in keeps currentTime intact so playback resumes in place.
       if (!wasActiveRef.current) {
         try {
           el.currentTime = 0;
@@ -58,25 +66,35 @@ function CarouselSlideVideo({
         }
       }
       el.muted = muted || safeVolume === 0;
-      el.play().catch(() => {});
+      if (shouldPlay) {
+        el.play().catch(() => {});
+      } else {
+        el.pause();
+      }
     } else {
       el.pause();
       el.muted = true;
     }
 
     wasActiveRef.current = isActive;
-  }, [isActive, muted, volume, src]);
+  }, [isActive, shouldPlay, muted, volume, src]);
 
   return (
     <video
       ref={videoRef}
       src={src}
-      autoPlay={isActive}
+      autoPlay={shouldPlay}
       loop={isActive}
       muted={isActive ? muted || volume === 0 : true}
       playsInline
       preload="auto"
       aria-label={title}
+      onClick={(e) => {
+        if (isActive) {
+          e.stopPropagation();
+          onTogglePlay();
+        }
+      }}
       onLoadedMetadata={(e) => {
         const el = e.currentTarget;
         el.volume = Math.max(0, Math.min(1, volume));
@@ -90,15 +108,19 @@ function CarouselSlideVideo({
               // Keep default first frame if seeking is blocked
             }
           }
+        } else if (!shouldPlay) {
+          el.pause();
         }
       }}
       onPlay={(e) => {
-        if (!isActive) {
+        if (!shouldPlay) {
           e.currentTarget.pause();
         }
       }}
       onError={onError}
-      className={`w-full h-full object-cover ${isActive ? '' : 'pointer-events-none'}`}
+      className={`w-full h-full object-cover ${
+        isActive ? 'cursor-pointer' : 'pointer-events-none'
+      }`}
     />
   );
 }
@@ -109,15 +131,38 @@ export function VideoCarousel({
   onNavigate,
 }: VideoCarouselProps) {
   // Unbounded virtual index so slides never snap backward across the stage when looping.
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
+  const [isInView, setIsInView] = useState(true);
+  const [userPaused, setUserPaused] = useState(false);
   const [muted, setMuted] = useState(true);
   const [volume, setVolume] = useState(DEFAULT_VOLUME);
   const lastVolumeRef = useRef(DEFAULT_VOLUME);
   const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
   const total = items.length;
 
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.35 },
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   const step = (delta: number) => {
+    setUserPaused(false);
     setStepIndex((prev) => prev + delta);
+  };
+
+  const togglePlay = () => {
+    setUserPaused((p) => !p);
   };
 
   const toggleMute = (e: React.MouseEvent) => {
@@ -144,11 +189,13 @@ export function VideoCarousel({
   };
 
   const effectiveVolume = muted ? 0 : volume;
+  const activePlaying = isInView && !userPaused;
 
   if (total === 0) return null;
 
   return (
     <div
+      ref={containerRef}
       className={`short-carousel carousel-${format}`}
       role="region"
       aria-roledescription="carousel"
@@ -164,6 +211,9 @@ export function VideoCarousel({
         } else if (e.key === 'ArrowRight') {
           e.preventDefault();
           step(1);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          togglePlay();
         }
       }}
     >
@@ -214,8 +264,10 @@ export function VideoCarousel({
                     src={project.video}
                     title={project.title}
                     isActive={isActive}
+                    shouldPlay={isActive && activePlaying}
                     muted={muted}
                     volume={volume}
+                    onTogglePlay={togglePlay}
                     onError={() =>
                       setFailedVideos((prev) => ({
                         ...prev,
@@ -225,6 +277,25 @@ export function VideoCarousel({
                   />
                 ) : (
                   <div className={`w-full h-full tone-${project.tone}`} />
+                )}
+
+                {isActive && hasVideo && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePlay();
+                    }}
+                    aria-label={userPaused ? 'Play video' : 'Pause video'}
+                    title={userPaused ? 'Play video' : 'Pause video'}
+                    className="absolute top-4 left-4 z-10 w-9 h-9 inline-flex items-center justify-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
+                  >
+                    {userPaused ? (
+                      <Play className="w-4 h-4 fill-current" />
+                    ) : (
+                      <Pause className="w-4 h-4" />
+                    )}
+                  </button>
                 )}
 
                 {isActive && (
