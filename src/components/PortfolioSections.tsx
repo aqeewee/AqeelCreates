@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   ArrowUpRight,
   Asterisk,
@@ -153,11 +154,120 @@ export function AboutSection({
   onNavigate?: (path: string) => void;
   band?: 'canvas' | 'surface' | 'tint';
 }) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const configs: Record<
+      string,
+      { dir: number; lerp: number; desktop: number; mobile: number }
+    > = {
+      portrait: { dir: -1, lerp: 0.055, desktop: 52, mobile: 24 },
+      eyebrow: { dir: 1, lerp: 0.082, desktop: 34, mobile: 16 },
+      heading: { dir: 1, lerp: 0.068, desktop: 44, mobile: 20 },
+      lead: { dir: 1, lerp: 0.054, desktop: 54, mobile: 24 },
+      body: { dir: 1, lerp: 0.044, desktop: 62, mobile: 28 },
+      tagline: { dir: 1, lerp: 0.036, desktop: 68, mobile: 30 },
+    };
+
+    const layers = Array.from(
+      section.querySelectorAll<HTMLElement>('[data-about-drift]'),
+    );
+
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    if (reducedMotion) {
+      layers.forEach((el) => {
+        el.style.transform = 'translate3d(0, 0, 0)';
+      });
+      return;
+    }
+
+    const currentXMap: Record<string, number> = {};
+    let progress = 0;
+    let rafId = 0;
+
+    const computeProgress = () => {
+      const rect = section.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const sectionCenter = rect.top + rect.height / 2;
+      const viewportCenter = vh / 2;
+      // Gently converges to 0 when centered so columns align cleanly while reading,
+      // then glides subtly back as you scroll away.
+      progress = Math.max(-0.55, Math.min(1, (sectionCenter - viewportCenter) / vh));
+    };
+
+    const tick = () => {
+      const isMobile = window.innerWidth < 768;
+      let stillMoving = false;
+
+      layers.forEach((el) => {
+        const key = el.dataset.aboutDrift ?? 'portrait';
+        const cfg = configs[key] ?? configs.portrait;
+        const maxShift = isMobile ? cfg.mobile : cfg.desktop;
+        const targetX = cfg.dir * progress * maxShift;
+        const prev = currentXMap[key] ?? targetX;
+        const next = prev + (targetX - prev) * cfg.lerp;
+
+        if (Math.abs(targetX - next) > 0.08) {
+          currentXMap[key] = next;
+          el.style.transform = `translate3d(${next.toFixed(2)}px, 0, 0)`;
+          stillMoving = true;
+        } else {
+          currentXMap[key] = targetX;
+          el.style.transform = `translate3d(${targetX.toFixed(2)}px, 0, 0)`;
+        }
+      });
+
+      if (stillMoving) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const kick = () => {
+      computeProgress();
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    computeProgress();
+    const isMobile = window.innerWidth < 768;
+    layers.forEach((el) => {
+      const key = el.dataset.aboutDrift ?? 'portrait';
+      const cfg = configs[key] ?? configs.portrait;
+      const maxShift = isMobile ? cfg.mobile : cfg.desktop;
+      const initialX = cfg.dir * progress * maxShift;
+      currentXMap[key] = initialX;
+      el.style.transform = `translate3d(${initialX.toFixed(2)}px, 0, 0)`;
+    });
+
+    window.addEventListener('scroll', kick, { passive: true });
+    window.addEventListener('resize', kick, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', kick);
+      window.removeEventListener('resize', kick);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, []);
+
   return (
-    <section className={`section-space band-${band}`}>
+    <section
+      ref={sectionRef}
+      className={`section-space band-${band} overflow-x-clip`}
+    >
       <div className="page-width">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-stretch">
-          <div className="w-full h-full border border-[var(--border)] bg-[var(--card)] flex flex-col overflow-hidden">
+          <div
+            data-about-drift="portrait"
+            className="w-full h-full border border-[var(--border)] bg-[var(--card)] flex flex-col overflow-hidden will-change-transform"
+          >
             <div className="relative w-full aspect-[4/5] lg:aspect-auto lg:flex-1 lg:min-h-[420px] overflow-hidden bg-[var(--secondary)]">
               <img
                 src="/assets/aistudio/Gemini_Generated_Image_jvacxijvacxijvac_c1f1de25.png"
@@ -183,22 +293,32 @@ export function AboutSection({
 
           <div className="flex flex-col justify-between text-center lg:text-left items-center lg:items-start lg:py-9 lg:pl-4">
             <div className="flex flex-col items-center lg:items-start">
-              <span className="eyebrow mb-4">A little about me</span>
-              <h2 className="font-display font-extrabold text-4xl sm:text-5xl xl:text-[3.3rem] tracking-tight leading-[1.04] mb-6 text-balance">
+              <span
+                data-about-drift="eyebrow"
+                className="eyebrow mb-4 will-change-transform"
+              >
+                A little about me
+              </span>
+              <h2
+                data-about-drift="heading"
+                className="font-display font-extrabold text-4xl sm:text-5xl xl:text-[3.3rem] tracking-tight leading-[1.04] mb-6 text-balance will-change-transform"
+              >
                 More than cuts.
                 <br />
                 <span className="text-primary">A point of view.</span>
               </h2>
               <p
+                data-about-drift="lead"
                 data-light-reveal="bright"
-                className="text-lg sm:text-xl font-medium leading-relaxed mb-5 max-w-xl"
+                className="text-lg sm:text-xl font-medium leading-relaxed mb-5 max-w-xl will-change-transform"
               >
                 I’m Aqeel Ahmad, a video editor passionate about transforming ideas
                 into engaging visual experiences.
               </p>
               <p
+                data-about-drift="body"
                 data-light-reveal="muted"
-                className="text-[15px] leading-relaxed text-muted-foreground max-w-xl"
+                className="text-[15px] leading-relaxed text-muted-foreground max-w-xl will-change-transform"
               >
                 I believe great editing goes beyond arranging clips. It’s about
                 understanding the message, creating rhythm, building emotion, and
@@ -206,29 +326,17 @@ export function AboutSection({
               </p>
             </div>
 
-            <div className="mt-8 lg:mt-10 pt-5 border-t border-[var(--border)] w-full flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div
+              data-about-drift="tagline"
+              className="mt-8 lg:mt-10 pt-5 border-t border-[var(--border)] w-full flex items-center justify-center lg:justify-start will-change-transform"
+            >
               <p
                 data-light-reveal="muted"
-                className="text-xs sm:text-sm leading-relaxed text-muted-foreground max-w-xs"
+                className="text-xs sm:text-sm leading-relaxed text-muted-foreground max-w-md"
               >
                 Creative thinking. Technical precision. A thoughtful approach to
                 every frame.
               </p>
-
-              {!full && onNavigate && (
-                <a
-                  href="/about"
-                  data-light-button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate('/about');
-                  }}
-                  className="inline-flex items-center justify-center gap-2 h-11 px-7 border border-[var(--border)] bg-[var(--card)] text-sm font-semibold whitespace-nowrap shrink-0 hover:border-primary hover:text-primary transition-colors"
-                >
-                  More about me
-                  <ArrowUpRight className="w-4 h-4" />
-                </a>
-              )}
             </div>
           </div>
         </div>

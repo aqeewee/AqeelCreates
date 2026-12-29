@@ -130,6 +130,20 @@ export function VideoCarousel({
   format,
   onNavigate,
 }: VideoCarouselProps) {
+  // Opposing symmetrical drift: left side glides down (-1), right side glides up (+1), each with its own staggered lag.
+  const DRIFT_CONFIG: Record<
+    number,
+    { lerp: number; desktop: number; mobile: number; direction: number }
+  > = {
+    '-3': { lerp: 0.02, desktop: 66, mobile: 30, direction: -1 },
+    '-2': { lerp: 0.032, desktop: 56, mobile: 26, direction: -1 },
+    '-1': { lerp: 0.056, desktop: 42, mobile: 20, direction: -1 },
+    '0': { lerp: 0.085, desktop: 22, mobile: 12, direction: -1 },
+    '1': { lerp: 0.048, desktop: 44, mobile: 22, direction: 1 },
+    '2': { lerp: 0.028, desktop: 58, mobile: 28, direction: 1 },
+    '3': { lerp: 0.018, desktop: 68, mobile: 32, direction: 1 },
+  };
+
   // Unbounded virtual index so slides never snap backward across the stage when looping.
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
@@ -155,6 +169,94 @@ export function VideoCarousel({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const wrapper = containerRef.current;
+    if (!wrapper) return;
+
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+
+    const getLayers = () =>
+      Array.from(wrapper.querySelectorAll<HTMLDivElement>('.short-slide-drift'));
+
+    if (reducedMotion) {
+      getLayers().forEach((el) => {
+        el.style.transform = 'translate3d(0, 0, 0)';
+      });
+      return;
+    }
+
+    const currentYMap: Record<number, number> = {};
+    let progress = 0;
+    let rafId = 0;
+
+    const computeProgress = () => {
+      const rect = wrapper.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const sectionCenter = rect.top + rect.height / 2;
+      const viewportCenter = vh / 2;
+      progress = Math.max(-1, Math.min(1, (sectionCenter - viewportCenter) / vh));
+    };
+
+    const tick = () => {
+      const isMobile = window.innerWidth < 768;
+      let stillMoving = false;
+
+      getLayers().forEach((el) => {
+        const offset = Number(el.dataset.driftOffset ?? 0);
+        const cfg = DRIFT_CONFIG[offset] ?? DRIFT_CONFIG[0];
+        const maxShift = isMobile ? cfg.mobile : cfg.desktop;
+        // Left side drifts downward (-1) while right side drifts upward (+1) for balanced counter-motion.
+        const targetY = cfg.direction * progress * maxShift;
+        const prev = currentYMap[offset] ?? targetY;
+        const next = prev + (targetY - prev) * cfg.lerp;
+
+        if (Math.abs(targetY - next) > 0.08) {
+          currentYMap[offset] = next;
+          el.style.transform = `translate3d(0, ${next.toFixed(2)}px, 0)`;
+          stillMoving = true;
+        } else {
+          currentYMap[offset] = targetY;
+          el.style.transform = `translate3d(0, ${targetY.toFixed(2)}px, 0)`;
+        }
+      });
+
+      if (stillMoving) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const kick = () => {
+      computeProgress();
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    computeProgress();
+    const isMobile = window.innerWidth < 768;
+    getLayers().forEach((el) => {
+      const offset = Number(el.dataset.driftOffset ?? 0);
+      const cfg = DRIFT_CONFIG[offset] ?? DRIFT_CONFIG[0];
+      const maxShift = isMobile ? cfg.mobile : cfg.desktop;
+      const initialY = cfg.direction * progress * maxShift;
+      currentYMap[offset] = initialY;
+      el.style.transform = `translate3d(0, ${initialY.toFixed(2)}px, 0)`;
+    });
+
+    window.addEventListener('scroll', kick, { passive: true });
+    window.addEventListener('resize', kick, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', kick);
+      window.removeEventListener('resize', kick);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [stepIndex]);
 
   const step = (delta: number) => {
     setUserPaused(false);
@@ -218,6 +320,7 @@ export function VideoCarousel({
       }}
     >
       <div className="short-stage">
+        <div className="short-stage-track">
         {SLOT_OFFSETS.map((offset) => {
           const virtualIndex = stepIndex + offset;
           const project = items[wrapIndex(virtualIndex, total)];
@@ -258,97 +361,100 @@ export function VideoCarousel({
                 if (!isActive && !isFar) step(offset);
               }}
             >
-              <div className="short-slide-media">
-                {!isFar && hasVideo && project.video ? (
-                  <CarouselSlideVideo
-                    src={project.video}
-                    title={project.title}
-                    isActive={isActive}
-                    shouldPlay={isActive && activePlaying}
-                    muted={muted}
-                    volume={volume}
-                    onTogglePlay={togglePlay}
-                    onError={() =>
-                      setFailedVideos((prev) => ({
-                        ...prev,
-                        [project.slug]: true,
-                      }))
-                    }
-                  />
-                ) : (
-                  <div className={`w-full h-full tone-${project.tone}`} />
-                )}
+              <div className="short-slide-drift" data-drift-offset={offset}>
+                <div className="short-slide-media">
+                  {!isFar && hasVideo && project.video ? (
+                    <CarouselSlideVideo
+                      src={project.video}
+                      title={project.title}
+                      isActive={isActive}
+                      shouldPlay={isActive && activePlaying}
+                      muted={muted}
+                      volume={volume}
+                      onTogglePlay={togglePlay}
+                      onError={() =>
+                        setFailedVideos((prev) => ({
+                          ...prev,
+                          [project.slug]: true,
+                        }))
+                      }
+                    />
+                  ) : (
+                    <div className={`w-full h-full tone-${project.tone}`} />
+                  )}
 
-                {isActive && hasVideo && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      togglePlay();
-                    }}
-                    aria-label={userPaused ? 'Play video' : 'Pause video'}
-                    title={userPaused ? 'Play video' : 'Pause video'}
-                    className="absolute top-4 left-4 z-10 w-9 h-9 inline-flex items-center justify-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
-                  >
-                    {userPaused ? (
-                      <Play className="w-4 h-4 fill-current" />
-                    ) : (
-                      <Pause className="w-4 h-4" />
-                    )}
-                  </button>
-                )}
-
-                {isActive && (
-                  <div
-                    className="video-audio-control absolute top-4 right-4 z-10 flex items-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
-                    onClick={(e) => e.stopPropagation()}
-                    onPointerDown={(e) => e.stopPropagation()}
-                  >
-                    <div className="video-volume-wrap flex items-center">
-                      <input
-                        type="range"
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        value={effectiveVolume}
-                        onChange={handleVolumeChange}
-                        aria-label="Video volume"
-                        title={`Volume: ${Math.round(effectiveVolume * 100)}%`}
-                        className="video-volume-slider"
-                        style={
-                          {
-                            '--vol-pct': `${Math.round(effectiveVolume * 100)}%`,
-                          } as React.CSSProperties
-                        }
-                      />
-                    </div>
+                  {isActive && hasVideo && (
                     <button
                       type="button"
-                      onClick={toggleMute}
-                      aria-label={muted || volume === 0 ? 'Unmute video' : 'Mute video'}
-                      title={
-                        hasVideo
-                          ? muted || volume === 0
-                            ? 'Unmute video'
-                            : 'Mute video'
-                          : 'Audio toggle activates once the MP4 file is added'
-                      }
-                      className="w-9 h-9 inline-flex items-center justify-center shrink-0 transition-opacity hover:opacity-90"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        togglePlay();
+                      }}
+                      aria-label={userPaused ? 'Play video' : 'Pause video'}
+                      title={userPaused ? 'Play video' : 'Pause video'}
+                      className="absolute top-4 left-4 z-10 w-9 h-9 inline-flex items-center justify-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
                     >
-                      {muted || volume === 0 ? (
-                        <VolumeX className="w-4 h-4" />
-                      ) : volume < 0.5 ? (
-                        <Volume1 className="w-4 h-4" />
+                      {userPaused ? (
+                        <Play className="w-4 h-4 fill-current" />
                       ) : (
-                        <Volume2 className="w-4 h-4" />
+                        <Pause className="w-4 h-4" />
                       )}
                     </button>
-                  </div>
-                )}
+                  )}
+
+                  {isActive && (
+                    <div
+                      className="video-audio-control absolute top-4 right-4 z-10 flex items-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
+                      onClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                    >
+                      <div className="video-volume-wrap flex items-center">
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={effectiveVolume}
+                          onChange={handleVolumeChange}
+                          aria-label="Video volume"
+                          title={`Volume: ${Math.round(effectiveVolume * 100)}%`}
+                          className="video-volume-slider"
+                          style={
+                            {
+                              '--vol-pct': `${Math.round(effectiveVolume * 100)}%`,
+                            } as React.CSSProperties
+                          }
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={toggleMute}
+                        aria-label={muted || volume === 0 ? 'Unmute video' : 'Mute video'}
+                        title={
+                          hasVideo
+                            ? muted || volume === 0
+                              ? 'Unmute video'
+                              : 'Mute video'
+                            : 'Audio toggle activates once the MP4 file is added'
+                        }
+                        className="w-9 h-9 inline-flex items-center justify-center shrink-0 transition-opacity hover:opacity-90"
+                      >
+                        {muted || volume === 0 ? (
+                          <VolumeX className="w-4 h-4" />
+                        ) : volume < 0.5 ? (
+                          <Volume1 className="w-4 h-4" />
+                        ) : (
+                          <Volume2 className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           );
         })}
+        </div>
 
         {total > 1 && (
           <>
