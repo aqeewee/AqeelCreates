@@ -28,7 +28,6 @@ export function VideoCarousel({
   // Unbounded virtual index so slides never snap backward across the stage when looping.
   const [stepIndex, setStepIndex] = useState(0);
   const [muted, setMuted] = useState(true);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const total = items.length;
@@ -70,7 +69,6 @@ export function VideoCarousel({
           const project = items[wrapIndex(virtualIndex, total)];
           const isActive = offset === 0;
           const isFar = Math.abs(offset) > 2;
-          const hasImage = Boolean(project.poster && !failedImages[project.slug]);
           const hasVideo = Boolean(project.video && !failedVideos[project.slug]);
 
           const absOffset = Math.abs(offset);
@@ -111,7 +109,6 @@ export function VideoCarousel({
                   <video
                     ref={activeVideoRef}
                     src={project.video}
-                    poster={hasImage ? project.poster : undefined}
                     autoPlay
                     loop
                     muted={muted}
@@ -125,18 +122,31 @@ export function VideoCarousel({
                     }
                     className="w-full h-full object-cover"
                   />
-                ) : hasImage ? (
-                  <img
-                    src={project.poster}
-                    alt={project.title}
-                    referrerPolicy="no-referrer"
+                ) : !isFar && hasVideo ? (
+                  <video
+                    src={project.video}
+                    muted
+                    playsInline
+                    preload="auto"
+                    aria-label={project.title}
+                    onLoadedMetadata={(e) => {
+                      const v = e.currentTarget;
+                      const seekTo = Math.min(0.5, (v.duration || 1) / 4);
+                      if (Number.isFinite(seekTo) && seekTo > 0) {
+                        try {
+                          v.currentTime = seekTo;
+                        } catch {
+                          // Keep default first frame if seeking is blocked
+                        }
+                      }
+                    }}
                     onError={() =>
-                      setFailedImages((prev) => ({
+                      setFailedVideos((prev) => ({
                         ...prev,
                         [project.slug]: true,
                       }))
                     }
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none"
                   />
                 ) : (
                   <div className={`w-full h-full tone-${project.tone}`} />
