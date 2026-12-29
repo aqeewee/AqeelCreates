@@ -76,7 +76,7 @@ export function HeroSection({
           <span className="hidden sm:inline text-muted-foreground/40" aria-hidden="true">
             ·
           </span>
-          <span className="eyebrow">Independent video editor · Portfolio</span>
+          <span className="eyebrow">Independent video editor</span>
         </div>
 
         <div className="py-12 sm:py-16 lg:py-20 flex flex-col items-center">
