@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,7 +29,16 @@ export function VideoCarousel({
   const [stepIndex, setStepIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
+  const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const total = items.length;
+
+  useEffect(() => {
+    const el = activeVideoRef.current;
+    if (!el) return;
+    el.muted = muted;
+    el.play().catch(() => {});
+  }, [stepIndex, muted]);
 
   const step = (delta: number) => {
     setMuted(true);
@@ -62,6 +71,7 @@ export function VideoCarousel({
           const isActive = offset === 0;
           const isFar = Math.abs(offset) > 2;
           const hasImage = Boolean(project.poster && !failedImages[project.slug]);
+          const hasVideo = Boolean(project.video && !failedVideos[project.slug]);
 
           const absOffset = Math.abs(offset);
           const fadeLeft =
@@ -97,7 +107,25 @@ export function VideoCarousel({
               }}
             >
               <div className="short-slide-media">
-                {hasImage ? (
+                {isActive && hasVideo ? (
+                  <video
+                    ref={activeVideoRef}
+                    src={project.video}
+                    poster={hasImage ? project.poster : undefined}
+                    autoPlay
+                    loop
+                    muted={muted}
+                    playsInline
+                    preload="auto"
+                    onError={() =>
+                      setFailedVideos((prev) => ({
+                        ...prev,
+                        [project.slug]: true,
+                      }))
+                    }
+                    className="w-full h-full object-cover"
+                  />
+                ) : hasImage ? (
                   <img
                     src={project.poster}
                     alt={project.title}
@@ -122,7 +150,13 @@ export function VideoCarousel({
                       setMuted((m) => !m);
                     }}
                     aria-label={muted ? 'Unmute video' : 'Mute video'}
-                    title="Audio toggle activates once final video footage is uploaded"
+                    title={
+                      hasVideo
+                        ? muted
+                          ? 'Unmute video'
+                          : 'Mute video'
+                        : 'Audio toggle activates once the MP4 file is added'
+                    }
                     className="absolute top-4 right-4 w-9 h-9 inline-flex items-center justify-center bg-black/40 text-white backdrop-blur-sm border border-white/20 hover:bg-black/60 transition-colors"
                   >
                     {muted ? (

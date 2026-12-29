@@ -9,6 +9,7 @@ export interface ProjectItem {
   tone: ProjectTone;
   number: string;
   poster?: string;
+  video?: string;
 }
 
 export const PROJECTS: ProjectItem[] = [
@@ -20,6 +21,7 @@ export const PROJECTS: ProjectItem[] = [
     tone: 'ink',
     number: '01',
     poster: '/src/assets/images/short_form_reel_1797792819473.jpg',
+    video: '/videos/short-form/short-1.mp4',
   },
   {
     slug: 'brand-in-motion',
@@ -29,6 +31,7 @@ export const PROJECTS: ProjectItem[] = [
     tone: 'blue',
     number: '02',
     poster: '/src/assets/images/brand_motion_still_1797792819483.jpg',
+    video: '/videos/long-form/long-1.mp4',
   },
   {
     slug: 'the-creator-cut',
@@ -38,6 +41,7 @@ export const PROJECTS: ProjectItem[] = [
     tone: 'silver',
     number: '03',
     poster: '/src/assets/images/creator_cut_suite_1797792818380.jpg',
+    video: '/videos/long-form/long-2.mp4',
   },
   {
     slug: 'rhythm-and-cuts',
@@ -46,6 +50,7 @@ export const PROJECTS: ProjectItem[] = [
     format: 'short',
     tone: 'blue',
     number: '04',
+    video: '/videos/short-form/short-2.mp4',
   },
   {
     slug: 'a-fresh-perspective',
@@ -54,6 +59,7 @@ export const PROJECTS: ProjectItem[] = [
     format: 'short',
     tone: 'silver',
     number: '05',
+    video: '/videos/short-form/short-3.mp4',
   },
   {
     slug: 'the-social-edit',
@@ -62,6 +68,7 @@ export const PROJECTS: ProjectItem[] = [
     format: 'short',
     tone: 'ink',
     number: '06',
+    video: '/videos/short-form/short-4.mp4',
   },
   {
     slug: 'a-story-unfolds',
@@ -70,6 +77,7 @@ export const PROJECTS: ProjectItem[] = [
     format: 'long',
     tone: 'ink',
     number: '07',
+    video: '/videos/long-form/long-3.mp4',
   },
   {
     slug: 'kinetic-cut',
@@ -78,6 +86,7 @@ export const PROJECTS: ProjectItem[] = [
     format: 'short',
     tone: 'blue',
     number: '08',
+    video: '/videos/short-form/short-5.mp4',
   },
 ];
 
