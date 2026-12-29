@@ -107,7 +107,7 @@ export function VideoCarousel({
   const total = items.length;
 
   const step = (delta: number) => {
-    setMuted(true);
+  
     setStepIndex((prev) => prev + delta);
   };
 
