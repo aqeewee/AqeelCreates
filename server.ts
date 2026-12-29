@@ -57,6 +57,10 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeHeader(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
 // Bounded in-memory deduplication & basic per-IP rate limiting for email notifications.
 const sentKeys = new Set<string>();
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -149,21 +153,38 @@ async function startServer() {
       return;
     }
 
-    const subject = `New project inquiry from ${data.fullName} — ${data.projectType}`;
+    const subject = sanitizeHeader(
+      `New project inquiry from ${data.fullName} — ${data.projectType}`,
+    );
+    const replyTo = sanitizeHeader(data.email);
+    const textLines = [
+      'New inquiry on aqeel creates',
+      '',
+      `Name: ${data.fullName}`,
+      `Email: ${data.email}`,
+      ...(data.company ? [`Company: ${data.company}`] : []),
+      ...(data.website ? [`Website: ${data.website}`] : []),
+      `Project type: ${data.projectType}`,
+      ...(data.collaboration ? [`Collaboration: ${data.collaboration}`] : []),
+      ...(data.budget ? [`Budget range: ${data.budget}`] : []),
+      '',
+      'Project details:',
+      data.message,
+    ];
     const html = `
-      <div style="font-family: sans-serif; color: #111; line-height: 1.5; max-width: 600px;">
-        <h2 style="margin: 0 0 12px;">New inquiry on aqeel creates</h2>
-        <table style="border-collapse: collapse; width: 100%; margin-bottom: 16px;">
-          <tr><td style="padding: 6px 0; color: #666; width: 160px;">Name</td><td style="padding: 6px 0;"><strong>${escapeHtml(data.fullName)}</strong></td></tr>
-          <tr><td style="padding: 6px 0; color: #666;">Email</td><td style="padding: 6px 0;"><a href="mailto:${escapeHtml(data.email)}">${escapeHtml(data.email)}</a></td></tr>
-          ${data.company ? `<tr><td style="padding: 6px 0; color: #666;">Company</td><td style="padding: 6px 0;">${escapeHtml(data.company)}</td></tr>` : ''}
-          ${data.website ? `<tr><td style="padding: 6px 0; color: #666;">Website</td><td style="padding: 6px 0;"><a href="${escapeHtml(data.website)}">${escapeHtml(data.website)}</a></td></tr>` : ''}
-          <tr><td style="padding: 6px 0; color: #666;">Project type</td><td style="padding: 6px 0;">${escapeHtml(data.projectType)}</td></tr>
-          ${data.collaboration ? `<tr><td style="padding: 6px 0; color: #666;">Collaboration</td><td style="padding: 6px 0;">${escapeHtml(data.collaboration)}</td></tr>` : ''}
-          ${data.budget ? `<tr><td style="padding: 6px 0; color: #666;">Budget range</td><td style="padding: 6px 0;">${escapeHtml(data.budget)}</td></tr>` : ''}
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #111; line-height: 1.55; max-width: 600px;">
+        <h2 style="margin: 0 0 14px; font-size: 20px;">New inquiry on aqeel creates</h2>
+        <table style="border-collapse: collapse; width: 100%; margin-bottom: 18px;">
+          <tr><td style="padding: 6px 0; color: #555; width: 150px;">Name</td><td style="padding: 6px 0;"><strong>${escapeHtml(data.fullName)}</strong></td></tr>
+          <tr><td style="padding: 6px 0; color: #555;">Email</td><td style="padding: 6px 0;"><a href="mailto:${escapeHtml(data.email)}">${escapeHtml(data.email)}</a></td></tr>
+          ${data.company ? `<tr><td style="padding: 6px 0; color: #555;">Company</td><td style="padding: 6px 0;">${escapeHtml(data.company)}</td></tr>` : ''}
+          ${data.website ? `<tr><td style="padding: 6px 0; color: #555;">Website</td><td style="padding: 6px 0;"><a href="${escapeHtml(data.website)}">${escapeHtml(data.website)}</a></td></tr>` : ''}
+          <tr><td style="padding: 6px 0; color: #555;">Project type</td><td style="padding: 6px 0;">${escapeHtml(data.projectType)}</td></tr>
+          ${data.collaboration ? `<tr><td style="padding: 6px 0; color: #555;">Collaboration</td><td style="padding: 6px 0;">${escapeHtml(data.collaboration)}</td></tr>` : ''}
+          ${data.budget ? `<tr><td style="padding: 6px 0; color: #555;">Budget range</td><td style="padding: 6px 0;">${escapeHtml(data.budget)}</td></tr>` : ''}
         </table>
-        <div style="border-top: 1px solid #e5e5e5; padding-top: 12px;">
-          <p style="margin: 0 0 6px; color: #666; font-size: 13px;">Project details</p>
+        <div style="border-top: 1px solid #e5e5e5; padding-top: 14px;">
+          <p style="margin: 0 0 6px; color: #555; font-size: 13px;">Project details</p>
           <p style="margin: 0; white-space: pre-wrap;">${escapeHtml(data.message)}</p>
         </div>
       </div>
@@ -176,11 +197,13 @@ async function startServer() {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
         },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           from: fromEmail,
           to: [toEmail],
-          reply_to: data.email,
+          reply_to: replyTo,
           subject,
+          text: textLines.join('\n'),
           html,
         }),
       });
