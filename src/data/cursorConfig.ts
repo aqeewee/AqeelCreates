@@ -27,10 +27,10 @@ export const CURSOR_LIGHT_CONFIG: CursorLightConfig = {
   colorHex: '#245BFF',
   colorRgb: '36, 91, 255',
 
-  // Soft diffused ambient spotlight (no grid, no dots, no hard edge)
+  // Soft diffused ambient spotlight disabled so no glow/shadow trails under the cursor
   spotlightRadius: 280,
-  spotlightOpacityLight: 0.16, // +5% from 0.11
-  spotlightOpacityDark: 0.19,  // +5% from 0.14
+  spotlightOpacityLight: 0,
+  spotlightOpacityDark: 0,
   spotlightSmoothness: 0.11,   // delayed, fluid interpolation behind dot
 
   // Small electric-blue cursor dot
@@ -50,9 +50,9 @@ export const CURSOR_LIGHT_CONFIG: CursorLightConfig = {
   buttonLightRadius: 150,
   buttonLightOpacity: 0.2,
 
-  // Subtle static glow for touch-only mobile/tablet devices
-  mobileStaticOpacityLight: 0.08,
-  mobileStaticOpacityDark: 0.11,
+  // Static glow disabled for touch-only mobile/tablet devices
+  mobileStaticOpacityLight: 0,
+  mobileStaticOpacityDark: 0,
 
   // Reusable DOM selectors
   excludedSectionSelector: '[data-cursor-spotlight="off"]',

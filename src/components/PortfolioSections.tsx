@@ -265,9 +265,9 @@ export function AboutSection({
   return (
     <section
       ref={sectionRef}
-      className={`section-space band-${band} overflow-x-clip`}
+      className={`section-space band-${band} ${band === 'canvas' ? 'about-section ' : ''}overflow-x-clip`}
     >
-      <div className="page-width">
+      <div className="page-width relative z-10">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-stretch">
           <div
             data-about-drift="portrait"

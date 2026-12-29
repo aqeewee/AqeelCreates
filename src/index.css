@@ -273,6 +273,44 @@
   background-color: transparent;
 }
 
+.about-section {
+  background-color: var(--background);
+  background-image: linear-gradient(to bottom, var(--brand-grid) 1px, transparent 1px);
+  background-size: var(--brand-grid-size) var(--brand-grid-size);
+  background-position: top center;
+}
+
+.about-section::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--brand-grid-size) + 2px);
+  pointer-events: none;
+  z-index: 0;
+  background-image: linear-gradient(to right, var(--brand-grid) 1px, transparent 1px);
+  background-size: var(--brand-grid-size) var(--brand-grid-size);
+  background-position: top center;
+}
+
+.hero-section {
+  background-color: var(--background);
+  background-image: linear-gradient(to bottom, var(--brand-grid) 1px, transparent 1px);
+  background-size: var(--brand-grid-size) var(--brand-grid-size);
+  background-position: top center;
+}
+
+.hero-section::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--brand-grid-size) + 2px);
+  pointer-events: none;
+  z-index: 0;
+  background-image: linear-gradient(to right, var(--brand-grid) 1px, transparent 1px);
+  background-size: var(--brand-grid-size) var(--brand-grid-size);
+  background-position: top center;
+}
+
 .hero-section::after {
   content: '';
   position: absolute;
@@ -505,11 +543,11 @@
 }
 
 .light-spotlight.is-visible {
-  opacity: var(--light-opacity-light, 0.16);
+  opacity: 0;
 }
 
 .dark .light-spotlight.is-visible {
-  opacity: var(--light-opacity-dark, 0.19);
+  opacity: 0;
 }
 
 .light-spotlight.is-spotlight-hidden {
@@ -549,13 +587,42 @@
     );
 }
 
-/* Small electric-blue cursor dot (scales only on vertical scroll via GPU transform) */
+/* Soft triangular glassmorphism transparent cursor (scales subtly from tip on scroll) */
+:root {
+  --cursor-glass-top: rgba(255, 255, 255, 0.56);
+  --cursor-glass-mid: rgba(226, 234, 255, 0.34);
+  --cursor-glass-end: rgba(36, 91, 255, 0.24);
+  --cursor-rim-top: rgba(17, 24, 39, 0.58);
+  --cursor-rim-mid: rgba(36, 91, 255, 0.52);
+  --cursor-rim-end: rgba(36, 91, 255, 0.68);
+  --cursor-spec-highlight: rgba(255, 255, 255, 0.72);
+}
+
+.dark {
+  --cursor-glass-top: rgba(255, 255, 255, 0.34);
+  --cursor-glass-mid: rgba(255, 255, 255, 0.14);
+  --cursor-glass-end: rgba(58, 108, 255, 0.26);
+  --cursor-rim-top: rgba(255, 255, 255, 0.88);
+  --cursor-rim-mid: rgba(255, 255, 255, 0.42);
+  --cursor-rim-end: rgba(88, 130, 255, 0.72);
+  --cursor-spec-highlight: rgba(255, 255, 255, 0.58);
+}
+
+.light-cursor-trail {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 999;
+}
+
 .light-cursor-dot {
   position: fixed;
   top: 0;
   left: 0;
-  width: var(--light-dot-size, 9px);
-  height: var(--light-dot-size, 9px);
+  width: 26px;
+  height: 26px;
   pointer-events: none;
   z-index: 1000;
   opacity: 0;
@@ -564,15 +631,32 @@
 }
 
 .light-cursor-dot-core {
+  position: relative;
   display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 9999px;
-  background-color: #245bff;
+  width: 26px;
+  height: 26px;
   transform: scale(1);
-  transform-origin: center;
+  transform-origin: 3.4px 3.5px;
   will-change: transform;
   transition: transform var(--light-scroll-ms, 180ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.light-cursor-glass-blur {
+  position: absolute;
+  inset: 0;
+  display: block;
+  clip-path: polygon(13% 14%, 24% 87%, 49% 66%, 84% 48%);
+  -webkit-backdrop-filter: blur(6px) saturate(140%);
+  backdrop-filter: blur(6px) saturate(140%);
+  pointer-events: none;
+}
+
+.light-cursor-triangle {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
 }
 
 .light-cursor-dot.is-visible {
@@ -580,7 +664,7 @@
 }
 
 .light-cursor-dot.is-scrolling .light-cursor-dot-core {
-  transform: scale(var(--light-scroll-scale, 1.5));
+  transform: scale(1.18);
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

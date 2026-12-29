@@ -238,6 +238,33 @@ function AmbientSpotlight({
   );
 }
 
+const CURSOR_TRIANGLE_PATH =
+  'M5.6 3.7C4.2 2.9 2.7 4.0 3.0 5.6L5.8 21.8C6.1 23.4 8.0 23.9 9.0 22.6L12.8 17.5C13.2 17.0 13.7 16.6 14.3 16.4L20.8 14.0C22.3 13.4 22.5 11.3 21.1 10.5L5.6 3.7Z';
+
+function TrailCanvas({
+  canvasRef,
+}: {
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+}) {
+  return (
+    <canvas ref={canvasRef} className="light-cursor-trail" aria-hidden="true" />
+  );
+}
+
+interface TrailParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+  decay: number;
+  bright: boolean;
+}
+
+const TRAIL_NODE_COUNT = 16;
+const MAX_TRAIL_PARTICLES = 28;
+
 function CursorDot({
   dotRef,
 }: {
@@ -245,7 +272,57 @@ function CursorDot({
 }) {
   return (
     <div ref={dotRef} className="light-cursor-dot" aria-hidden="true">
-      <span className="light-cursor-dot-core" />
+      <span className="light-cursor-dot-core">
+        <span className="light-cursor-glass-blur" />
+        <svg
+          className="light-cursor-triangle"
+          viewBox="0 0 26 26"
+          width="26"
+          height="26"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient
+              id="cursor-glass-fill"
+              x1="3"
+              y1="3"
+              x2="21"
+              y2="22"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" style={{ stopColor: 'var(--cursor-glass-top)' }} />
+              <stop offset="52%" style={{ stopColor: 'var(--cursor-glass-mid)' }} />
+              <stop offset="100%" style={{ stopColor: 'var(--cursor-glass-end)' }} />
+            </linearGradient>
+            <linearGradient
+              id="cursor-glass-stroke"
+              x1="3"
+              y1="3"
+              x2="21"
+              y2="22"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" style={{ stopColor: 'var(--cursor-rim-top)' }} />
+              <stop offset="58%" style={{ stopColor: 'var(--cursor-rim-mid)' }} />
+              <stop offset="100%" style={{ stopColor: 'var(--cursor-rim-end)' }} />
+            </linearGradient>
+          </defs>
+          <path
+            d={CURSOR_TRIANGLE_PATH}
+            fill="url(#cursor-glass-fill)"
+            stroke="url(#cursor-glass-stroke)"
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M6.4 5.9C7.8 6.8 11.4 8.7 15.2 10.6"
+            stroke="var(--cursor-spec-highlight)"
+            strokeWidth="1"
+            strokeLinecap="round"
+          />
+        </svg>
+      </span>
     </div>
   );
 }
@@ -262,6 +339,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
   );
   const spotlightRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
+  const trailCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const [capabilities, setCapabilities] = useState<{
     finePointer: boolean;
@@ -337,7 +415,11 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
 
     const spotlight = spotlightRef.current;
     const dot = dotRef.current;
-    if (!spotlight || !dot) return;
+    const trailCanvas = trailCanvasRef.current;
+    if (!spotlight || !dot || !trailCanvas) return;
+
+    const trailCtx = trailCanvas.getContext('2d');
+    if (!trailCtx) return;
 
     document.documentElement.classList.add('custom-cursor-enabled');
 
@@ -345,6 +427,18 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
     const scrollFx = new ScrollInteraction(dot, cfg.scrollIdleDelayMs);
     const reveals = new LightRevealInteraction(cfg);
     const buttonLight = new ButtonLightInteraction(cfg);
+
+    const resizeTrailCanvas = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      trailCanvas.width = Math.round(w * dpr);
+      trailCanvas.height = Math.round(h * dpr);
+      trailCanvas.style.width = `${w}px`;
+      trailCanvas.style.height = `${h}px`;
+      trailCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resizeTrailCanvas();
 
     let rafId = 0;
     let pointerVisible = false;
@@ -355,9 +449,20 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
     let spotX = targetX;
     let spotY = targetY;
     let lastScrollUpdate = false;
+    let prevAnchorX = targetX;
+    let prevAnchorY = targetY;
+    let trailOpacity = 0;
+    let spawnAccumulator = 0;
+    let trailNodesInitialized = false;
+
+    const trailNodes = Array.from({ length: TRAIL_NODE_COUNT }, () => ({
+      x: targetX,
+      y: targetY,
+    }));
+    const particles: TrailParticle[] = [];
 
     const applyTransforms = () => {
-      dot.style.transform = `translate3d(${dotX}px, ${dotY}px, 0) translate(-50%, -50%)`;
+      dot.style.transform = `translate3d(${dotX}px, ${dotY}px, 0) translate(-3.4px, -3.5px)`;
       spotlight.style.transform = `translate3d(${spotX}px, ${spotY}px, 0) translate(-50%, -50%)`;
     };
 
@@ -365,6 +470,149 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
       const isOff = exclusion.evaluateAt(targetX, targetY);
       spotlight.classList.toggle('is-spotlight-hidden', isOff);
       return isOff;
+    };
+
+    const spawnParticles = (ax: number, ay: number, vx: number, vy: number, speed: number) => {
+      spawnAccumulator += Math.min(speed, 28) * 0.085;
+      while (spawnAccumulator >= 1) {
+        spawnAccumulator -= 1;
+        if (particles.length >= MAX_TRAIL_PARTICLES) {
+          particles.shift();
+        }
+        const spread = (Math.random() - 0.5) * 1.1;
+        const nx = -vy / (speed || 1);
+        const ny = vx / (speed || 1);
+        particles.push({
+          x: ax + nx * spread * 4,
+          y: ay + ny * spread * 4,
+          vx: -vx * 0.04 + nx * spread * 0.85,
+          vy: -vy * 0.04 + ny * spread * 0.85,
+          radius: 1.0 + Math.random() * 1.5,
+          life: 1,
+          decay: 0.022 + Math.random() * 0.018,
+          bright: Math.random() < 0.35,
+        });
+      }
+    };
+
+    const renderTrail = (anchorX: number, anchorY: number, speed: number) => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      trailCtx.clearRect(0, 0, vw, vh);
+
+      if (!trailNodesInitialized) {
+        return false;
+      }
+
+      // Smooth magnetic chain follow: each node pulls gently toward the node ahead.
+      trailNodes[0].x = anchorX;
+      trailNodes[0].y = anchorY;
+      for (let i = 1; i < TRAIL_NODE_COUNT; i += 1) {
+        const prev = trailNodes[i - 1];
+        const curr = trailNodes[i];
+        curr.x += (prev.x - curr.x) * 0.44;
+        curr.y += (prev.y - curr.y) * 0.44;
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const moving = pointerVisible && speed > 0.45;
+      trailOpacity += ((moving ? 1 : 0) - trailOpacity) * (moving ? 0.24 : 0.11);
+
+      let tailStretch = 0;
+      for (let i = 1; i < TRAIL_NODE_COUNT; i += 1) {
+        tailStretch += Math.hypot(
+          trailNodes[i].x - trailNodes[i - 1].x,
+          trailNodes[i].y - trailNodes[i - 1].y,
+        );
+      }
+
+      // Draw tapered glowing magnetic ribbon only while moving or still settling.
+      if (trailOpacity > 0.015 && tailStretch > 1.2) {
+        trailCtx.lineCap = 'round';
+        trailCtx.lineJoin = 'round';
+
+        for (let i = 1; i < TRAIL_NODE_COUNT - 1; i += 1) {
+          const p0 = trailNodes[i - 1];
+          const p1 = trailNodes[i];
+          const p2 = trailNodes[i + 1];
+          const mx1 = (p0.x + p1.x) * 0.5;
+          const my1 = (p0.y + p1.y) * 0.5;
+          const mx2 = (p1.x + p2.x) * 0.5;
+          const my2 = (p1.y + p2.y) * 0.5;
+          const t = 1 - i / (TRAIL_NODE_COUNT - 1);
+          const fade = t * t * trailOpacity;
+
+          // Soft ambient outer glow pass
+          trailCtx.beginPath();
+          trailCtx.moveTo(mx1, my1);
+          trailCtx.quadraticCurveTo(p1.x, p1.y, mx2, my2);
+          trailCtx.strokeStyle = isDark
+            ? `rgba(56, 112, 255, ${(fade * 0.22).toFixed(3)})`
+            : `rgba(36, 91, 255, ${(fade * 0.14).toFixed(3)})`;
+          trailCtx.lineWidth = Math.max(1.2, t * 9.5);
+          trailCtx.stroke();
+
+          // Crisp core thread pass
+          trailCtx.beginPath();
+          trailCtx.moveTo(mx1, my1);
+          trailCtx.quadraticCurveTo(p1.x, p1.y, mx2, my2);
+          trailCtx.strokeStyle = isDark
+            ? `rgba(176, 208, 255, ${(fade * 0.62).toFixed(3)})`
+            : `rgba(36, 91, 255, ${(fade * 0.42).toFixed(3)})`;
+          trailCtx.lineWidth = Math.max(0.5, t * 2.4);
+          trailCtx.stroke();
+        }
+      }
+
+      // Update & draw magnetic trailing particles
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const pt = particles[i];
+        // Subtle magnetic pull toward the trailing cursor anchor
+        const mdx = anchorX - pt.x;
+        const mdy = anchorY - pt.y;
+        const mDist = Math.hypot(mdx, mdy) || 1;
+        const pull = pointerVisible ? Math.min(0.14, 6 / (mDist + 32)) : 0;
+
+        pt.vx = pt.vx * 0.92 + (mdx / mDist) * pull;
+        pt.vy = pt.vy * 0.92 + (mdy / mDist) * pull;
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= pt.decay;
+
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        const a = pt.life * pt.life;
+        const r = pt.radius * (0.45 + 0.55 * pt.life);
+
+        // Soft halo
+        trailCtx.beginPath();
+        trailCtx.arc(pt.x, pt.y, r * 2.4, 0, Math.PI * 2);
+        trailCtx.fillStyle = isDark
+          ? `rgba(56, 112, 255, ${(a * 0.24).toFixed(3)})`
+          : `rgba(36, 91, 255, ${(a * 0.14).toFixed(3)})`;
+        trailCtx.fill();
+
+        // Crisp particle core
+        trailCtx.beginPath();
+        trailCtx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+        trailCtx.fillStyle = isDark
+          ? pt.bright
+            ? `rgba(235, 244, 255, ${(a * 0.9).toFixed(3)})`
+            : `rgba(96, 148, 255, ${(a * 0.78).toFixed(3)})`
+          : pt.bright
+            ? `rgba(36, 91, 255, ${(a * 0.65).toFixed(3)})`
+            : `rgba(72, 118, 255, ${(a * 0.5).toFixed(3)})`;
+        trailCtx.fill();
+      }
+
+      return (
+        particles.length > 0 ||
+        (trailOpacity > 0.015 && tailStretch > 1.2) ||
+        tailStretch > 1.5
+      );
     };
 
     const tick = () => {
@@ -380,18 +628,34 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
 
       applyTransforms();
 
+      const anchorX = dotX + 3.2;
+      const anchorY = dotY + 3.8;
+      const vx = anchorX - prevAnchorX;
+      const vy = anchorY - prevAnchorY;
+      const speed = Math.hypot(vx, vy);
+
+      if (trailNodesInitialized && pointerVisible && speed > 1.4 && speed < 260) {
+        spawnParticles(anchorX, anchorY, vx, vy, speed);
+      }
+
+      prevAnchorX = anchorX;
+      prevAnchorY = anchorY;
+
+      const trailActive = renderTrail(anchorX, anchorY, speed);
+
       const isOff = exclusion.isExcluded();
       reveals.update(spotX, spotY, !pointerVisible || isOff);
 
       const dotSettled = Math.abs(dDx) < 0.15 && Math.abs(dDy) < 0.15;
       const spotSettled = Math.abs(sDx) < 0.15 && Math.abs(sDy) < 0.15;
 
-      if (dotSettled && spotSettled && !lastScrollUpdate) {
+      if (dotSettled && spotSettled && !lastScrollUpdate && !trailActive) {
         dotX = targetX;
         dotY = targetY;
         spotX = targetX;
         spotY = targetY;
         applyTransforms();
+        trailCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         rafId = 0;
         return;
       }
@@ -415,9 +679,17 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
         pointerVisible = true;
         dotX = targetX;
         dotY = targetY;
-        // Start spotlight close so it glides in smoothly without sweeping from corner.
         spotX = targetX;
         spotY = targetY;
+        const ax = dotX + 3.2;
+        const ay = dotY + 3.8;
+        prevAnchorX = ax;
+        prevAnchorY = ay;
+        trailNodes.forEach((n) => {
+          n.x = ax;
+          n.y = ay;
+        });
+        trailNodesInitialized = true;
         dot.classList.add('is-visible');
         spotlight.classList.add('is-visible');
       }
@@ -433,6 +705,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
       spotlight.classList.remove('is-visible');
       reveals.resetAll();
       buttonLight.onPointerLeave();
+      ensureLoop();
     };
 
     const onScroll = () => {
@@ -445,6 +718,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
     };
 
     const onResize = () => {
+      resizeTrailCanvas();
       if (pointerVisible) {
         syncExclusionState();
         lastScrollUpdate = true;
@@ -486,6 +760,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
   return (
     <>
       <AmbientSpotlight spotlightRef={spotlightRef} staticMode={false} />
+      <TrailCanvas canvasRef={trailCanvasRef} />
       <CursorDot dotRef={dotRef} />
     </>
   );
