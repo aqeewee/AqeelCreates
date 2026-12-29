@@ -69,8 +69,8 @@ export function HeroSection({
   onNavigate: (path: string) => void;
 }) {
   return (
-    <section className="band-canvas pt-10 sm:pt-14 pb-16 sm:pb-24">
-      <div className="page-width text-center flex flex-col items-center">
+    <section className="hero-section relative band-canvas pt-10 sm:pt-14 pb-16 sm:pb-24">
+      <div className="page-width relative z-10 text-center flex flex-col items-center">
         <div className="w-full flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-4">
           <span className="eyebrow">Creative thinking. Thoughtful editing.</span>
           <span className="hidden sm:inline text-muted-foreground/40" aria-hidden="true">

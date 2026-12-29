@@ -84,7 +84,7 @@ export function SiteLayout({
         {children}
       </main>
 
-      <footer className="w-full mt-auto border-t border-[var(--border)] bg-[var(--background)]">
+      <footer className="site-footer w-full mt-auto bg-[var(--background)]">
         <div className="page-width py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
           <a
             href="/"
