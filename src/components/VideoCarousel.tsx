@@ -31,6 +31,7 @@ interface CarouselSlideVideoProps {
   shouldPlay: boolean;
   muted: boolean;
   volume: number;
+  onAutoplayMuted: () => void;
   onTogglePlay: () => void;
   onError: () => void;
 }
@@ -42,11 +43,46 @@ function CarouselSlideVideo({
   shouldPlay,
   muted,
   volume,
+  onAutoplayMuted,
   onTogglePlay,
   onError,
 }: CarouselSlideVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const wasActiveRef = useRef(isActive);
+  const hasSeekedPreviewRef = useRef(false);
+
+  const attemptPlay = (el: HTMLVideoElement) => {
+    if (!isActive || !shouldPlay) return;
+
+    const safeVolume = Math.max(0, Math.min(1, volume));
+    el.volume = safeVolume;
+    const targetMuted = muted || safeVolume === 0;
+    el.muted = targetMuted;
+    if (targetMuted) {
+      el.defaultMuted = true;
+    }
+
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err: unknown) => {
+        const name =
+          err && typeof err === 'object' && 'name' in err
+            ? String((err as { name?: string }).name)
+            : '';
+        // If browser blocked unmuted autoplay on refresh, fall back to muted so the video always starts playing.
+        if (name === 'NotAllowedError' && !el.muted) {
+          el.muted = true;
+          el.defaultMuted = true;
+          onAutoplayMuted();
+          el.play().catch(() => {});
+        }
+      });
+    }
+  };
+
+  useEffect(() => {
+    hasSeekedPreviewRef.current = false;
+  }, [src]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -59,21 +95,23 @@ function CarouselSlideVideo({
       // Only reset to the start when this slide becomes the front active video.
       // Scrolling out and back in keeps currentTime intact so playback resumes in place.
       if (!wasActiveRef.current) {
+        hasSeekedPreviewRef.current = false;
         try {
           el.currentTime = 0;
         } catch {
           // Ignore seek errors before metadata loads
         }
       }
-      el.muted = muted || safeVolume === 0;
       if (shouldPlay) {
-        el.play().catch(() => {});
+        attemptPlay(el);
       } else {
         el.pause();
+        el.muted = muted || safeVolume === 0;
       }
     } else {
       el.pause();
       el.muted = true;
+      el.defaultMuted = true;
     }
 
     wasActiveRef.current = isActive;
@@ -83,11 +121,10 @@ function CarouselSlideVideo({
     <video
       ref={videoRef}
       src={src}
-      autoPlay={shouldPlay}
       loop={isActive}
       muted={isActive ? muted || volume === 0 : true}
       playsInline
-      preload="auto"
+      preload={isActive ? 'auto' : 'metadata'}
       aria-label={title}
       onClick={(e) => {
         if (isActive) {
@@ -100,16 +137,32 @@ function CarouselSlideVideo({
         el.volume = Math.max(0, Math.min(1, volume));
         if (!isActive) {
           el.pause();
-          const seekTo = Math.min(0.5, (el.duration || 1) / 4);
-          if (Number.isFinite(seekTo) && seekTo > 0) {
-            try {
-              el.currentTime = seekTo;
-            } catch {
-              // Keep default first frame if seeking is blocked
+          el.muted = true;
+          if (!hasSeekedPreviewRef.current) {
+            hasSeekedPreviewRef.current = true;
+            const seekTo = Math.min(0.5, (el.duration || 1) / 4);
+            if (Number.isFinite(seekTo) && seekTo > 0) {
+              try {
+                el.currentTime = seekTo;
+              } catch {
+                // Keep default first frame if seeking is blocked
+              }
             }
           }
-        } else if (!shouldPlay) {
+        } else if (shouldPlay) {
+          attemptPlay(el);
+        } else {
           el.pause();
+        }
+      }}
+      onLoadedData={(e) => {
+        if (isActive && shouldPlay && e.currentTarget.paused) {
+          attemptPlay(e.currentTarget);
+        }
+      }}
+      onCanPlay={(e) => {
+        if (isActive && shouldPlay && e.currentTarget.paused) {
+          attemptPlay(e.currentTarget);
         }
       }}
       onPlay={(e) => {
@@ -161,9 +214,9 @@ export function VideoCarousel({
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setIsInView(Boolean(entry?.isIntersecting));
+        setIsInView(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.15));
       },
-      { threshold: 0.35 },
+      { threshold: [0, 0.15, 0.35] },
     );
 
     observer.observe(node);
@@ -371,6 +424,7 @@ export function VideoCarousel({
                       shouldPlay={isActive && activePlaying}
                       muted={muted}
                       volume={volume}
+                      onAutoplayMuted={() => setMuted(true)}
                       onTogglePlay={togglePlay}
                       onError={() =>
                         setFailedVideos((prev) => ({
