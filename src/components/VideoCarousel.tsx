@@ -20,6 +20,81 @@ interface VideoCarouselProps {
 
 const SLOT_OFFSETS = [-3, -2, -1, 0, 1, 2, 3] as const;
 
+interface CarouselSlideVideoProps {
+  src: string;
+  title: string;
+  isActive: boolean;
+  muted: boolean;
+  onError: () => void;
+}
+
+function CarouselSlideVideo({
+  src,
+  title,
+  isActive,
+  muted,
+  onError,
+}: CarouselSlideVideoProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const wasActiveRef = useRef(isActive);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+
+    if (isActive) {
+      if (!wasActiveRef.current) {
+        try {
+          el.currentTime = 0;
+        } catch {
+          // Ignore seek errors before metadata loads
+        }
+      }
+      el.muted = muted;
+      el.play().catch(() => {});
+    } else {
+      el.pause();
+      el.muted = true;
+    }
+
+    wasActiveRef.current = isActive;
+  }, [isActive, muted, src]);
+
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      autoPlay={isActive}
+      loop={isActive}
+      muted={isActive ? muted : true}
+      playsInline
+      preload="auto"
+      aria-label={title}
+      onLoadedMetadata={(e) => {
+        const el = e.currentTarget;
+        if (!isActive) {
+          el.pause();
+          const seekTo = Math.min(0.5, (el.duration || 1) / 4);
+          if (Number.isFinite(seekTo) && seekTo > 0) {
+            try {
+              el.currentTime = seekTo;
+            } catch {
+              // Keep default first frame if seeking is blocked
+            }
+          }
+        }
+      }}
+      onPlay={(e) => {
+        if (!isActive) {
+          e.currentTarget.pause();
+        }
+      }}
+      onError={onError}
+      className={`w-full h-full object-cover ${isActive ? '' : 'pointer-events-none'}`}
+    />
+  );
+}
+
 export function VideoCarousel({
   items,
   format,
@@ -29,15 +104,7 @@ export function VideoCarousel({
   const [stepIndex, setStepIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
-  const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const total = items.length;
-
-  useEffect(() => {
-    const el = activeVideoRef.current;
-    if (!el) return;
-    el.muted = muted;
-    el.play().catch(() => {});
-  }, [stepIndex, muted]);
 
   const step = (delta: number) => {
     setMuted(true);
@@ -105,48 +172,18 @@ export function VideoCarousel({
               }}
             >
               <div className="short-slide-media">
-                {isActive && hasVideo ? (
-                  <video
-                    ref={activeVideoRef}
+                {!isFar && hasVideo && project.video ? (
+                  <CarouselSlideVideo
                     src={project.video}
-                    autoPlay
-                    loop
+                    title={project.title}
+                    isActive={isActive}
                     muted={muted}
-                    playsInline
-                    preload="auto"
                     onError={() =>
                       setFailedVideos((prev) => ({
                         ...prev,
                         [project.slug]: true,
                       }))
                     }
-                    className="w-full h-full object-cover"
-                  />
-                ) : !isFar && hasVideo ? (
-                  <video
-                    src={project.video}
-                    muted
-                    playsInline
-                    preload="auto"
-                    aria-label={project.title}
-                    onLoadedMetadata={(e) => {
-                      const v = e.currentTarget;
-                      const seekTo = Math.min(0.5, (v.duration || 1) / 4);
-                      if (Number.isFinite(seekTo) && seekTo > 0) {
-                        try {
-                          v.currentTime = seekTo;
-                        } catch {
-                          // Keep default first frame if seeking is blocked
-                        }
-                      }
-                    }}
-                    onError={() =>
-                      setFailedVideos((prev) => ({
-                        ...prev,
-                        [project.slug]: true,
-                      }))
-                    }
-                    className="w-full h-full object-cover pointer-events-none"
                   />
                 ) : (
                   <div className={`w-full h-full tone-${project.tone}`} />
