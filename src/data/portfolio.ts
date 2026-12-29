@@ -71,15 +71,6 @@ export const PROJECTS: ProjectItem[] = [
     video: '/videos/short-form/short-4.mp4',
   },
   {
-    slug: 'a-story-unfolds',
-    title: 'A story unfolds',
-    category: 'Educational video',
-    format: 'long',
-    tone: 'ink',
-    number: '07',
-    video: '/videos/long-form/long-3.mp4',
-  },
-  {
     slug: 'kinetic-cut',
     title: 'Kinetic cut',
     category: 'TikTok edit',

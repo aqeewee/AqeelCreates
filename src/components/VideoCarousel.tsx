@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Volume1,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -19,12 +20,14 @@ interface VideoCarouselProps {
 }
 
 const SLOT_OFFSETS = [-3, -2, -1, 0, 1, 2, 3] as const;
+const DEFAULT_VOLUME = 0.6;
 
 interface CarouselSlideVideoProps {
   src: string;
   title: string;
   isActive: boolean;
   muted: boolean;
+  volume: number;
   onError: () => void;
 }
 
@@ -33,6 +36,7 @@ function CarouselSlideVideo({
   title,
   isActive,
   muted,
+  volume,
   onError,
 }: CarouselSlideVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -42,6 +46,9 @@ function CarouselSlideVideo({
     const el = videoRef.current;
     if (!el) return;
 
+    const safeVolume = Math.max(0, Math.min(1, volume));
+    el.volume = safeVolume;
+
     if (isActive) {
       if (!wasActiveRef.current) {
         try {
@@ -50,7 +57,7 @@ function CarouselSlideVideo({
           // Ignore seek errors before metadata loads
         }
       }
-      el.muted = muted;
+      el.muted = muted || safeVolume === 0;
       el.play().catch(() => {});
     } else {
       el.pause();
@@ -58,7 +65,7 @@ function CarouselSlideVideo({
     }
 
     wasActiveRef.current = isActive;
-  }, [isActive, muted, src]);
+  }, [isActive, muted, volume, src]);
 
   return (
     <video
@@ -66,12 +73,13 @@ function CarouselSlideVideo({
       src={src}
       autoPlay={isActive}
       loop={isActive}
-      muted={isActive ? muted : true}
+      muted={isActive ? muted || volume === 0 : true}
       playsInline
       preload="auto"
       aria-label={title}
       onLoadedMetadata={(e) => {
         const el = e.currentTarget;
+        el.volume = Math.max(0, Math.min(1, volume));
         if (!isActive) {
           el.pause();
           const seekTo = Math.min(0.5, (el.duration || 1) / 4);
@@ -103,13 +111,39 @@ export function VideoCarousel({
   // Unbounded virtual index so slides never snap backward across the stage when looping.
   const [stepIndex, setStepIndex] = useState(0);
   const [muted, setMuted] = useState(true);
+  const [volume, setVolume] = useState(DEFAULT_VOLUME);
+  const lastVolumeRef = useRef(DEFAULT_VOLUME);
   const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
   const total = items.length;
 
   const step = (delta: number) => {
-  
     setStepIndex((prev) => prev + delta);
   };
+
+  const toggleMute = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (muted || volume === 0) {
+      const restored = lastVolumeRef.current > 0 ? lastVolumeRef.current : DEFAULT_VOLUME;
+      setVolume(restored);
+      setMuted(false);
+    } else {
+      lastVolumeRef.current = volume;
+      setMuted(true);
+    }
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const next = parseFloat(e.target.value);
+    setVolume(next);
+    if (next > 0) {
+      lastVolumeRef.current = next;
+      if (muted) setMuted(false);
+    } else {
+      setMuted(true);
+    }
+  };
+
+  const effectiveVolume = muted ? 0 : volume;
 
   if (total === 0) return null;
 
@@ -121,6 +155,9 @@ export function VideoCarousel({
       aria-label={format === 'short' ? 'Short-form videos' : 'Long-form videos'}
       tabIndex={0}
       onKeyDown={(e) => {
+        if (e.target instanceof HTMLInputElement && e.target.type === 'range') {
+          return;
+        }
         if (e.key === 'ArrowLeft') {
           e.preventDefault();
           step(-1);
@@ -178,6 +215,7 @@ export function VideoCarousel({
                     title={project.title}
                     isActive={isActive}
                     muted={muted}
+                    volume={volume}
                     onError={() =>
                       setFailedVideos((prev) => ({
                         ...prev,
@@ -190,28 +228,51 @@ export function VideoCarousel({
                 )}
 
                 {isActive && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMuted((m) => !m);
-                    }}
-                    aria-label={muted ? 'Unmute video' : 'Mute video'}
-                    title={
-                      hasVideo
-                        ? muted
-                          ? 'Unmute video'
-                          : 'Mute video'
-                        : 'Audio toggle activates once the MP4 file is added'
-                    }
-                    className="absolute top-4 right-4 w-9 h-9 inline-flex items-center justify-center bg-black/40 text-white backdrop-blur-sm border border-white/20 hover:bg-black/60 transition-colors"
+                  <div
+                    className="video-audio-control absolute top-4 right-4 z-10 flex items-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
+                    onClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
                   >
-                    {muted ? (
-                      <VolumeX className="w-4 h-4" />
-                    ) : (
-                      <Volume2 className="w-4 h-4" />
-                    )}
-                  </button>
+                    <div className="video-volume-wrap flex items-center">
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={effectiveVolume}
+                        onChange={handleVolumeChange}
+                        aria-label="Video volume"
+                        title={`Volume: ${Math.round(effectiveVolume * 100)}%`}
+                        className="video-volume-slider"
+                        style={
+                          {
+                            '--vol-pct': `${Math.round(effectiveVolume * 100)}%`,
+                          } as React.CSSProperties
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={toggleMute}
+                      aria-label={muted || volume === 0 ? 'Unmute video' : 'Mute video'}
+                      title={
+                        hasVideo
+                          ? muted || volume === 0
+                            ? 'Unmute video'
+                            : 'Mute video'
+                          : 'Audio toggle activates once the MP4 file is added'
+                      }
+                      className="w-9 h-9 inline-flex items-center justify-center shrink-0 transition-opacity hover:opacity-90"
+                    >
+                      {muted || volume === 0 ? (
+                        <VolumeX className="w-4 h-4" />
+                      ) : volume < 0.5 ? (
+                        <Volume1 className="w-4 h-4" />
+                      ) : (
+                        <Volume2 className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
