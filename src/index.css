@@ -356,6 +356,41 @@
   color: var(--muted-foreground);
 }
 
+.eyebrow.eyebrow-spec {
+  position: relative;
+  gap: 0.62rem;
+  padding: 0.48rem 1rem;
+  border-radius: 3px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--interactive-ink);
+  background: color-mix(in oklch, var(--primary) 11%, var(--card));
+  border: 1px solid color-mix(in oklch, var(--primary) 42%, var(--border));
+  box-shadow:
+    0 6px 22px -6px color-mix(in oklch, var(--primary) 32%, transparent),
+    inset 0 1px 0 color-mix(in oklch, var(--primary) 18%, transparent);
+}
+
+.eyebrow.eyebrow-spec::before {
+  content: '';
+  display: inline-block;
+  flex-shrink: 0;
+  border: 1.75px solid currentColor;
+  border-radius: 1.5px;
+  background: color-mix(in oklch, var(--primary) 26%, transparent);
+}
+
+#short-form .eyebrow.eyebrow-spec::before {
+  width: 0.46rem;
+  height: 0.72rem;
+}
+
+#long-form .eyebrow.eyebrow-spec::before {
+  width: 0.78rem;
+  height: 0.48rem;
+}
+
 .text-primary {
   color: var(--primary);
 }

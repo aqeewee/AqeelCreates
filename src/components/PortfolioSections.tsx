@@ -15,6 +15,7 @@ import { VideoCarousel } from './VideoCarousel';
 
 interface SectionHeadingProps {
   label?: string;
+  highlightLabel?: boolean;
   title: string;
   subtitle?: string;
   linkTo?: string;
@@ -24,6 +25,7 @@ interface SectionHeadingProps {
 
 export function SectionHeading({
   label = 'The Portfolio',
+  highlightLabel = false,
   title,
   subtitle,
   linkTo,
@@ -32,7 +34,9 @@ export function SectionHeading({
 }: SectionHeadingProps) {
   return (
     <div className="max-w-2xl mx-auto text-center flex flex-col items-center gap-4 mb-12 md:mb-14">
-      <span className="eyebrow">{label}</span>
+      <span className={highlightLabel ? 'eyebrow eyebrow-spec' : 'eyebrow'}>
+        {label}
+      </span>
       <h2 className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tight leading-[1.06] text-balance">
         {title}
         <span className="text-primary">.</span>
@@ -132,6 +136,7 @@ export function CarouselSection({
       <div className="page-width">
         <SectionHeading
           label={isShort ? 'Short-form' : 'Long-form'}
+          highlightLabel
           title={isShort ? 'Small format. Big energy' : 'Give the story room'}
           subtitle={
             isShort
