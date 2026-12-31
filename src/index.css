@@ -173,10 +173,10 @@
 
 /* Shared AQEEL : creates proportion across all placements */
 .brand-lockup--hero .brand-aqeel {
-  font-size: clamp(3.3rem, 12vw, 10.2rem);
+  font-size: clamp(2.85rem, min(11.5vw, 15.5svh), 9.6rem);
 }
 .brand-lockup--hero .brand-creates {
-  font-size: clamp(4.1rem, 13.8vw, 11.4rem);
+  font-size: clamp(3.5rem, min(13.2vw, 17.8svh), 10.8rem);
 }
 
 .brand-lockup--header .brand-aqeel {
@@ -293,10 +293,25 @@
 }
 
 .hero-section {
+  --site-header-h: 4.5rem;
+  --hero-carousel-half: 26dvh;
   background-color: var(--background);
   background-image: linear-gradient(to bottom, var(--brand-grid) 1px, transparent 1px);
   background-size: var(--brand-grid-size) var(--brand-grid-size);
   background-position: top center;
+}
+
+@media (min-width: 768px) {
+  .hero-section {
+    --site-header-h: 5rem;
+  }
+}
+
+.hero-intro-fold {
+  min-height: calc(100svh - var(--site-header-h) - var(--hero-carousel-half));
+  min-height: calc(100dvh - var(--site-header-h) - var(--hero-carousel-half));
+  padding-top: clamp(0.75rem, 2.4dvh, 2.5rem);
+  padding-bottom: clamp(0.5rem, 1.8dvh, 1.5rem);
 }
 
 .hero-section::before {
@@ -1250,7 +1265,6 @@ details.service-item[open] .service-plus {
   width: 100%;
   overflow: clip;
   contain: layout style;
-  padding-block: 12px;
 }
 
 .cyl-ambient-glow {

@@ -85,7 +85,7 @@ function computeCylindricalPlacement(
   const x = bp.cylinderRadius * Math.sin(clampedAngle);
   const z = bp.cylinderRadius * (1 - Math.cos(clampedAngle));
   const rotateYDeg = (-clampedAngle * 180) / Math.PI;
-  const scale = 1 - Math.pow(absAngle / maxAngleRad, 1.35) * 0.14;
+  const scale = 1 - Math.pow(absAngle / maxAngleRad, 1.35) * 0.18;
 
   const denom = Math.max(120, bp.perspective - z);
   const projectedScale = bp.perspective / denom;
@@ -272,11 +272,13 @@ const CylindricalVideoCard = forwardRef<CardHandle, CylindricalVideoCardProps>(
 export interface CylindricalVideoCarouselProps {
   items: readonly ProjectItem[];
   onNavigate?: (path: string) => void;
+  onStageHeightChange?: (stageHeight: number) => void;
   config?: CylindricalCarouselConfig;
 }
 
 export function CylindricalVideoCarousel({
   items,
+  onStageHeightChange,
   config = CYLINDRICAL_CAROUSEL_CONFIG,
 }: CylindricalVideoCarouselProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -295,9 +297,15 @@ export function CylindricalVideoCarousel({
   const [bp, setBp] = useState<CylindricalBreakpointConfig>(() =>
     resolveCarouselBreakpoint(
       typeof window !== 'undefined' ? window.innerWidth : 1440,
-      config,
+      typeof window !== 'undefined'
+        ? (window.visualViewport?.height ?? window.innerHeight)
+        : 900,
     ),
   );
+
+  useEffect(() => {
+    onStageHeightChange?.(bp.stageHeight);
+  }, [bp.stageHeight, onStageHeightChange]);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -316,9 +324,10 @@ export function CylindricalVideoCarousel({
 
     const updateSize = () => {
       const width = window.innerWidth || root.clientWidth || 1440;
+      const height = window.visualViewport?.height ?? window.innerHeight ?? 900;
       setBp((prev) => {
-        const next = resolveCarouselBreakpoint(width, config);
-        return prev.minWidth === next.minWidth ? prev : next;
+        const next = resolveCarouselBreakpoint(width, height);
+        return prev.id === next.id ? prev : next;
       });
     };
 
@@ -329,11 +338,13 @@ export function CylindricalVideoCarousel({
         : null;
     ro?.observe(root);
     window.addEventListener('resize', updateSize, { passive: true });
+    window.visualViewport?.addEventListener('resize', updateSize);
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', updateSize);
+      window.visualViewport?.removeEventListener('resize', updateSize);
     };
-  }, [config]);
+  }, []);
 
   const slots = useMemo(
     () => buildCarouselSlots(items, bp.minVisibleSlots),

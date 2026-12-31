@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Asterisk,
@@ -71,11 +71,50 @@ export function HeroSection({
   onNavigate: (path: string) => void;
 }) {
   const shortFormItems = getPublishedShortFormProjects(PROJECTS);
+  const [stageHeight, setStageHeight] = useState<number | null>(null);
+  const [introHeightPx, setIntroHeightPx] = useState<number | null>(null);
+
+  const handleStageHeightChange = useCallback((height: number) => {
+    setStageHeight(height);
+  }, []);
+
+  useEffect(() => {
+    const syncFoldHeight = () => {
+      const vw = window.innerWidth || 1440;
+      const vh = window.visualViewport?.height ?? window.innerHeight ?? 900;
+      const headerEl = document.querySelector<HTMLElement>('.site-header');
+      const headerH = headerEl
+        ? headerEl.getBoundingClientRect().height
+        : vw < 768
+          ? 72
+          : 80;
+      const halfStage =
+        stageHeight !== null ? stageHeight / 2 : vh * 0.24;
+      const minIntro = vw < 640 ? 250 : 300;
+      setIntroHeightPx(Math.max(minIntro, Math.round(vh - headerH - halfStage)));
+    };
+
+    syncFoldHeight();
+    window.addEventListener('resize', syncFoldHeight, { passive: true });
+    window.visualViewport?.addEventListener('resize', syncFoldHeight);
+    return () => {
+      window.removeEventListener('resize', syncFoldHeight);
+      window.visualViewport?.removeEventListener('resize', syncFoldHeight);
+    };
+  }, [stageHeight]);
+
+  const introStyle =
+    introHeightPx !== null
+      ? ({ minHeight: `${introHeightPx}px` } as React.CSSProperties)
+      : undefined;
 
   return (
-    <section className="hero-section relative band-canvas pt-8 sm:pt-12 pb-10 sm:pb-14 overflow-x-clip">
-      <div className="page-width relative z-10 text-center flex flex-col items-center">
-        <div className="w-full flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-3">
+    <section className="hero-section relative band-canvas pb-10 sm:pb-14 overflow-x-clip">
+      <div
+        style={introStyle}
+        className="page-width hero-intro-fold relative z-10 text-center flex flex-col items-center"
+      >
+        <div className="w-full flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-1">
           <span className="eyebrow">Creative thinking. Thoughtful editing.</span>
           <span className="hidden sm:inline text-muted-foreground/40" aria-hidden="true">
             ·
@@ -83,8 +122,8 @@ export function HeroSection({
           <span className="eyebrow">Independent video editor</span>
         </div>
 
-        <div className="py-8 sm:py-10 lg:py-12 flex flex-col items-center">
-          <div className="inline-flex items-center gap-2.5 mb-6 text-primary">
+        <div className="flex-1 w-full flex flex-col items-center justify-center py-2 sm:py-4">
+          <div className="inline-flex items-center gap-2.5 mb-4 sm:mb-5 text-primary">
             <Asterisk
               data-light-shape
               className="w-5 h-5"
@@ -103,7 +142,7 @@ export function HeroSection({
 
           <p
             data-light-reveal="muted"
-            className="mt-10 sm:mt-12 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-lg text-balance"
+            className="mt-6 sm:mt-8 lg:mt-10 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-lg text-balance"
           >
             Turning{' '}
             <span data-light-reveal="accent" className="font-semibold">
@@ -123,7 +162,10 @@ export function HeroSection({
           data-cursor-spotlight="off"
           className="relative z-10 w-full mt-0"
         >
-          <CylindricalVideoCarousel items={shortFormItems} />
+          <CylindricalVideoCarousel
+            items={shortFormItems}
+            onStageHeightChange={handleStageHeightChange}
+          />
         </div>
       )}
     </section>
