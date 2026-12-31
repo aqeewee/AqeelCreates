@@ -22,6 +22,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidSlug(val) {
+      return val is string && val.size() >= 1 && val.size() <= 120 && val.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
     function isVerifiedAdminEmail() {
       return isSignedIn()
         && request.auth.token.email == 'aqeelahmadgill0@gmail.com'
@@ -39,6 +43,22 @@ service cloud.firestore {
       return val is string
         && val.size() <= 300
         && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isOptionalMediaUrl(val) {
+      return val is string
+        && val.size() <= 400
+        && (
+          val == ''
+          || val.matches('^https?://.+')
+          || val.matches('^/[a-zA-Z0-9_\\-][a-zA-Z0-9_./\\-]*$')
+        );
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
     }
 
     function isValidInquiry(data) {
@@ -178,6 +198,171 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBlogCategory(data) {
+      return data.keys().hasAll([
+          'name',
+          'slug',
+          'description',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'slug',
+          'description',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && isValidSlug(data.slug) && data.slug.size() <= 80
+        && data.description is string && data.description.size() <= 220
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlogPost(data) {
+      return data.keys().hasAll([
+          'title',
+          'slug',
+          'excerpt',
+          'content',
+          'featuredImage',
+          'featuredImageAlt',
+          'authorName',
+          'categoryId',
+          'categoryName',
+          'categorySlug',
+          'format',
+          'status',
+          'featured',
+          'readingTimeMinutes',
+          'publishedAt',
+          'scheduledFor',
+          'scheduledAtMs',
+          'seoTitle',
+          'seoDescription',
+          'canonicalUrl',
+          'ogTitle',
+          'ogDescription',
+          'ogImage',
+          'videoEmbedUrl',
+          'relatedSlugs',
+          'portfolioSlugs',
+          'serviceKeys',
+          'resourceUrl',
+          'resourceLabel',
+          'isSample',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'slug',
+          'excerpt',
+          'content',
+          'featuredImage',
+          'featuredImageAlt',
+          'authorName',
+          'categoryId',
+          'categoryName',
+          'categorySlug',
+          'format',
+          'status',
+          'featured',
+          'readingTimeMinutes',
+          'publishedAt',
+          'scheduledFor',
+          'scheduledAtMs',
+          'seoTitle',
+          'seoDescription',
+          'canonicalUrl',
+          'ogTitle',
+          'ogDescription',
+          'ogImage',
+          'videoEmbedUrl',
+          'relatedSlugs',
+          'portfolioSlugs',
+          'serviceKeys',
+          'resourceUrl',
+          'resourceLabel',
+          'isSample',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isValidSlug(data.slug)
+        && data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 320
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 60000
+        && isOptionalMediaUrl(data.featuredImage)
+        && data.featuredImageAlt is string && data.featuredImageAlt.size() <= 220
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && isValidId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 60
+        && isValidSlug(data.categorySlug) && data.categorySlug.size() <= 80
+        && data.format is string && data.format in ['article', 'tutorial', 'case-study', 'breakdown', 'resource']
+        && data.status is string && data.status in ['draft', 'published', 'scheduled']
+        && data.featured is bool
+        && data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 120
+        && data.publishedAt is string && data.publishedAt.size() <= 64
+        && data.scheduledFor is string && data.scheduledFor.size() <= 64
+        && data.scheduledAtMs is number && data.scheduledAtMs >= 0
+        && data.seoTitle is string && data.seoTitle.size() <= 120
+        && data.seoDescription is string && data.seoDescription.size() <= 220
+        && isOptionalUrl(data.canonicalUrl)
+        && data.ogTitle is string && data.ogTitle.size() <= 120
+        && data.ogDescription is string && data.ogDescription.size() <= 220
+        && isOptionalMediaUrl(data.ogImage)
+        && isOptionalUrl(data.videoEmbedUrl)
+        && isBoundedStringList(data.relatedSlugs, 6)
+        && isBoundedStringList(data.portfolioSlugs, 6)
+        && isBoundedStringList(data.serviceKeys, 6)
+        && isOptionalUrl(data.resourceUrl)
+        && data.resourceLabel is string && data.resourceLabel.size() <= 80
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlogAuthorSettings(data) {
+      return data.keys().hasAll([
+          'name',
+          'brand',
+          'role',
+          'bio',
+          'avatarUrl',
+          'profileUrl',
+          'newsletterHeading',
+          'newsletterCopy',
+          'newsletterEnabled',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'brand',
+          'role',
+          'bio',
+          'avatarUrl',
+          'profileUrl',
+          'newsletterHeading',
+          'newsletterCopy',
+          'newsletterEnabled',
+          'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 80
+        && data.bio is string && data.bio.size() <= 600
+        && isOptionalMediaUrl(data.avatarUrl)
+        && isOptionalUrl(data.profileUrl)
+        && data.newsletterHeading is string && data.newsletterHeading.size() <= 120
+        && data.newsletterCopy is string && data.newsletterCopy.size() <= 240
+        && data.newsletterEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
     match /admins/{uid} {
       allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow list, create, update, delete: if false;
@@ -251,6 +436,110 @@ service cloud.firestore {
           'facebook',
           'behance',
           'x',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /blogCategories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if existing().slug is string;
+      allow create: if isValidId(categoryId)
+        && isValidBlogCategory(incoming())
+        && isAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId)
+        && isValidBlogCategory(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'slug',
+          'description',
+          'sortOrder',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /blogPosts/{postId} {
+      allow get: if isValidId(postId) && (
+        existing().status == 'published'
+        || (existing().status == 'scheduled' && existing().scheduledAtMs > 0 && existing().scheduledAtMs <= request.time.toMillis())
+        || isAdmin()
+      );
+      allow list: if existing().status == 'published'
+        || (existing().status == 'scheduled' && existing().scheduledAtMs > 0 && existing().scheduledAtMs <= request.time.toMillis())
+        || isAdmin();
+      allow create: if isValidId(postId)
+        && isValidBlogPost(incoming())
+        && isAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId)
+        && isValidBlogPost(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'slug',
+          'excerpt',
+          'content',
+          'featuredImage',
+          'featuredImageAlt',
+          'authorName',
+          'categoryId',
+          'categoryName',
+          'categorySlug',
+          'format',
+          'status',
+          'featured',
+          'readingTimeMinutes',
+          'publishedAt',
+          'scheduledFor',
+          'scheduledAtMs',
+          'seoTitle',
+          'seoDescription',
+          'canonicalUrl',
+          'ogTitle',
+          'ogDescription',
+          'ogImage',
+          'videoEmbedUrl',
+          'relatedSlugs',
+          'portfolioSlugs',
+          'serviceKeys',
+          'resourceUrl',
+          'resourceLabel',
+          'isSample',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+
+    match /blogSettings/{settingId} {
+      allow get: if settingId == 'author';
+      allow list: if false;
+      allow create: if settingId == 'author'
+        && isValidBlogAuthorSettings(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow update: if settingId == 'author'
+        && isValidBlogAuthorSettings(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'brand',
+          'role',
+          'bio',
+          'avatarUrl',
+          'profileUrl',
+          'newsletterHeading',
+          'newsletterCopy',
+          'newsletterEnabled',
           'updatedAt'
         ]);
       allow delete: if false;

@@ -26,12 +26,10 @@ export function MagneticSkills() {
       const signX = idx % 2 === 0 ? 1 : -1;
       const signY = idx % 3 === 0 ? -1 : 1;
       return {
-        scrollX: signX * (12 + randA * 18),
-        scrollY: signY * (16 + randB * 22),
-        scrollRot: (randC - 0.5) * 7,
-        impulseWeight: 0.45 + randA * 0.75,
-        impulseSignX: (randB - 0.5) * 0.9,
-        lerp: 0.045 + randC * 0.05,
+        scrollX: signX * (5 + randA * 6),
+        scrollY: signY * (7 + randB * 7),
+        scrollRot: (randC - 0.5) * 3.6,
+        dampRate: 2.0 + randC * 1.3,
         floatPeriodY: 1320 + randA * 380,
         floatPeriodX: 1750 + randB * 450,
         breathPeriod: 2050 + randC * 550,
@@ -52,7 +50,7 @@ export function MagneticSkills() {
     let pointer: { x: number; y: number } | null = null;
     let rafId = 0;
     let scrollProgress = 0;
-    let lastScrollY = window.scrollY;
+    let lastNow = performance.now();
 
     const computeScrollProgress = () => {
       const rect = field.getBoundingClientRect();
@@ -62,22 +60,7 @@ export function MagneticSkills() {
     };
 
     const onScroll = () => {
-      const currentScrollY = window.scrollY;
-      const deltaY = Math.max(-60, Math.min(60, currentScrollY - lastScrollY));
-      lastScrollY = currentScrollY;
       computeScrollProgress();
-
-      if (!reducedMotion && Math.abs(deltaY) > 0.5) {
-        const isMobile = window.innerWidth < 640;
-        const scale = isMobile ? 0.022 : 0.036;
-        state.forEach((s, idx) => {
-          const p = profiles[idx];
-          if (!p) return;
-          // Gentle opposite/varied inertial nudge as the user scrolls up or down.
-          s.vy += -deltaY * scale * p.impulseWeight * (idx % 2 === 0 ? 1 : -0.78);
-          s.vx += deltaY * scale * p.impulseSignX;
-        });
-      }
     };
 
     const onResize = () => {
@@ -105,6 +88,8 @@ export function MagneticSkills() {
     });
 
     const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
       const rect = field.getBoundingClientRect();
       const mobileFactor = window.innerWidth < 640 ? 0.55 : 1;
 
@@ -125,13 +110,14 @@ export function MagneticSkills() {
           ? 1
           : 1 + Math.sin(now / p.breathPeriod + p.phase * 1.1) * 0.035;
 
-        // Smooth per-icon scroll parallax target with staggered lag.
+        // Subtle, frame-rate-independent damped scroll parallax.
+        const ease = 1 - Math.exp(-dt * p.dampRate);
         const targetSX = reducedMotion ? 0 : p.scrollX * mobileFactor * scrollProgress;
         const targetSY = reducedMotion ? 0 : p.scrollY * mobileFactor * scrollProgress;
         const targetSR = reducedMotion ? 0 : p.scrollRot * mobileFactor * scrollProgress;
-        s.sx += (targetSX - s.sx) * p.lerp;
-        s.sy += (targetSY - s.sy) * p.lerp;
-        s.sr += (targetSR - s.sr) * p.lerp;
+        s.sx += (targetSX - s.sx) * ease;
+        s.sy += (targetSY - s.sy) * ease;
+        s.sr += (targetSR - s.sr) * ease;
 
         if (pointer) {
           const cx = (cfg.x / 100) * rect.width + s.x + s.sx;
@@ -161,7 +147,7 @@ export function MagneticSkills() {
 
         const totalX = s.x + driftX + s.sx;
         const totalY = s.y + driftY + s.sy;
-        const totalRot = s.vx * 1.4 + s.sr;
+        const totalRot = s.vx * 1.0 + s.sr;
 
         node.style.transform = `translate(-50%, -50%) translate3d(${totalX.toFixed(
           2,

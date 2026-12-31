@@ -214,6 +214,53 @@ class ButtonLightInteraction {
   }
 }
 
+/**
+ * Tracks cursor position locally inside media frames ([data-edge-shine]),
+ * driving a consistent electric-blue edge sheen across hero, video, and image frames.
+ * Intentionally runs even inside [data-cursor-spotlight="off"] sections.
+ */
+class FrameEdgeShineInteraction {
+  private activeFrame: HTMLElement | null = null;
+
+  private clearActive(): void {
+    if (!this.activeFrame) return;
+    this.activeFrame.classList.remove('is-edge-lit');
+    this.activeFrame = null;
+  }
+
+  onPointerMove(e: PointerEvent): void {
+    const target = e.target as HTMLElement | null;
+    const frame = target?.closest<HTMLElement>('[data-edge-shine]') ?? null;
+
+    if (!frame) {
+      this.clearActive();
+      return;
+    }
+
+    if (this.activeFrame && this.activeFrame !== frame) {
+      this.activeFrame.classList.remove('is-edge-lit');
+    }
+
+    const rect = frame.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const pctX = ((e.clientX - rect.left) / rect.width) * 100;
+      const pctY = ((e.clientY - rect.top) / rect.height) * 100;
+      frame.style.setProperty('--edge-shine-x', `${pctX.toFixed(1)}%`);
+      frame.style.setProperty('--edge-shine-y', `${pctY.toFixed(1)}%`);
+    }
+    frame.classList.add('is-edge-lit');
+    this.activeFrame = frame;
+  }
+
+  onPointerLeave(): void {
+    this.clearActive();
+  }
+
+  destroy(): void {
+    this.clearActive();
+  }
+}
+
 function AmbientSpotlight({
   spotlightRef,
   staticMode,
@@ -378,6 +425,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
     const scrollFx = new ScrollInteraction(dot, cfg.scrollIdleDelayMs);
     const reveals = new LightRevealInteraction(cfg);
     const buttonLight = new ButtonLightInteraction(cfg);
+    const edgeShine = new FrameEdgeShineInteraction();
 
     const resizeTrailCanvas = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -659,6 +707,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
 
       const isOff = syncExclusionState();
       buttonLight.onPointerMove(e, isOff);
+      edgeShine.onPointerMove(e);
       ensureLoop();
     };
 
@@ -668,6 +717,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
       spotlight.classList.remove('is-visible');
       reveals.resetAll();
       buttonLight.onPointerLeave();
+      edgeShine.onPointerLeave();
       ensureLoop();
     };
 
@@ -704,6 +754,7 @@ export function InteractiveLightCursor({ config }: InteractiveLightCursorProps) 
       scrollFx.destroy();
       reveals.destroy();
       buttonLight.destroy();
+      edgeShine.destroy();
     };
   }, [
     cfg,

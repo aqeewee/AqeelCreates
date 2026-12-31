@@ -228,6 +228,273 @@
         "x",
         "updatedAt"
       ]
+    },
+    "BlogCategory": {
+      "title": "BlogCategory",
+      "description": "Editable category taxonomy for Insights articles.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "slug", "description", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Insights editorial article with SEO metadata, internal linking, media, and publishing lifecycle.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "featuredImage": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "featuredImageAlt": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "categorySlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["article", "tutorial", "case-study", "breakdown", "resource"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "scheduled"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "readingTimeMinutes": {
+          "type": "number"
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scheduledFor": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scheduledAtMs": {
+          "type": "number"
+        },
+        "seoTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "canonicalUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "ogTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ogDescription": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "ogImage": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "videoEmbedUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "relatedSlugs": {
+          "type": "array"
+        },
+        "portfolioSlugs": {
+          "type": "array"
+        },
+        "serviceKeys": {
+          "type": "array"
+        },
+        "resourceUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "resourceLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "excerpt",
+        "content",
+        "featuredImage",
+        "featuredImageAlt",
+        "authorName",
+        "categoryId",
+        "categoryName",
+        "categorySlug",
+        "format",
+        "status",
+        "featured",
+        "readingTimeMinutes",
+        "publishedAt",
+        "scheduledFor",
+        "scheduledAtMs",
+        "seoTitle",
+        "seoDescription",
+        "canonicalUrl",
+        "ogTitle",
+        "ogDescription",
+        "ogImage",
+        "videoEmbedUrl",
+        "relatedSlugs",
+        "portfolioSlugs",
+        "serviceKeys",
+        "resourceUrl",
+        "resourceLabel",
+        "isSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlogAuthorSettings": {
+      "title": "BlogAuthorSettings",
+      "description": "Editable author profile and optional newsletter settings stored at /blogSettings/author.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "profileUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "newsletterHeading": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "newsletterCopy": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "newsletterEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "brand",
+        "role",
+        "bio",
+        "avatarUrl",
+        "profileUrl",
+        "newsletterHeading",
+        "newsletterCopy",
+        "newsletterEnabled",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -246,6 +513,18 @@
     "/siteSettings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteSettings" },
       "description": "Singleton studio settings document at /siteSettings/studio."
+    },
+    "/blogCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/BlogCategory" },
+      "description": "Publicly readable Insights categories managed by admin."
+    },
+    "/blogPosts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "Insights articles; only published (or due scheduled) articles are publicly readable, drafts are admin-only."
+    },
+    "/blogSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/BlogAuthorSettings" },
+      "description": "Singleton author biography and editorial settings at /blogSettings/author."
     }
   }
 }

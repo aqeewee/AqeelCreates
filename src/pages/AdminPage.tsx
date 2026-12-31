@@ -9,6 +9,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { AdminInsightsTab } from '../components/AdminInsightsTab';
 import { useAuth } from '../components/AuthContext';
 import {
   INDICATOR_COLOR_PRESETS,
@@ -48,7 +49,7 @@ import {
   type InquiryStatus,
 } from '../lib/validation';
 
-type AdminTab = 'inquiries' | 'availability' | 'social';
+type AdminTab = 'inquiries' | 'availability' | 'social' | 'insights';
 
 function formatDate(ts: InquiryRecord['createdAt']): string {
   if (!ts) return 'Just now';
@@ -575,6 +576,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (path: string) => void }
             {(
               [
                 ['inquiries', 'Inquiries'],
+                ['insights', 'Insights'],
                 ['availability', 'Availability'],
                 ['social', 'Social links'],
               ] as const
@@ -1376,6 +1378,14 @@ export function AdminPage({ onNavigate }: { onNavigate: (path: string) => void }
               Save social links
             </button>
           </form>
+        )}
+
+        {tab === 'insights' && (
+          <AdminInsightsTab
+            onNotify={notify}
+            onError={setErrorMsg}
+            onNavigate={onNavigate}
+          />
         )}
       </main>
 

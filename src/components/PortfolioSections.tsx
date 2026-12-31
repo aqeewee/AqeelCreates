@@ -7,9 +7,11 @@ import {
 import {
   PROJECTS,
   SERVICES,
+  getPublishedShortFormProjects,
   type ProjectFormat,
 } from '../data/portfolio';
 import { BrandWordmark } from './BrandWordmark';
+import { CylindricalVideoCarousel } from './CylindricalVideoCarousel';
 import { MagneticSkills } from './MagneticSkills';
 import { VideoCarousel } from './VideoCarousel';
 
@@ -68,10 +70,12 @@ export function HeroSection({
 }: {
   onNavigate: (path: string) => void;
 }) {
+  const shortFormItems = getPublishedShortFormProjects(PROJECTS);
+
   return (
-    <section className="hero-section relative band-canvas pt-10 sm:pt-14 pb-16 sm:pb-24">
+    <section className="hero-section relative band-canvas pt-8 sm:pt-12 pb-10 sm:pb-14 overflow-x-clip">
       <div className="page-width relative z-10 text-center flex flex-col items-center">
-        <div className="w-full flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-4">
+        <div className="w-full flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-3">
           <span className="eyebrow">Creative thinking. Thoughtful editing.</span>
           <span className="hidden sm:inline text-muted-foreground/40" aria-hidden="true">
             ·
@@ -79,8 +83,8 @@ export function HeroSection({
           <span className="eyebrow">Independent video editor</span>
         </div>
 
-        <div className="py-12 sm:py-16 lg:py-20 flex flex-col items-center">
-          <div className="inline-flex items-center gap-2.5 mb-7 text-primary">
+        <div className="py-8 sm:py-10 lg:py-12 flex flex-col items-center">
+          <div className="inline-flex items-center gap-2.5 mb-6 text-primary">
             <Asterisk
               data-light-shape
               className="w-5 h-5"
@@ -99,7 +103,7 @@ export function HeroSection({
 
           <p
             data-light-reveal="muted"
-            className="mt-16 sm:mt-20 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-lg text-balance"
+            className="mt-10 sm:mt-12 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-lg text-balance"
           >
             Turning{' '}
             <span data-light-reveal="accent" className="font-semibold">
@@ -113,6 +117,15 @@ export function HeroSection({
           </p>
         </div>
       </div>
+
+      {shortFormItems.length > 0 && (
+        <div
+          data-cursor-spotlight="off"
+          className="relative z-10 w-full mt-0"
+        >
+          <CylindricalVideoCarousel items={shortFormItems} />
+        </div>
+      )}
     </section>
   );
 }
@@ -125,7 +138,9 @@ export function CarouselSection({
   onNavigate: (path: string) => void;
 }) {
   const isShort = format === 'short';
-  const items = PROJECTS.filter((p) => p.format === format);
+  const items = isShort
+    ? getPublishedShortFormProjects(PROJECTS)
+    : PROJECTS.filter((p) => p.format === format && p.published !== false);
 
   return (
     <section
@@ -271,8 +286,10 @@ export function AboutSection({
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-stretch">
           <div
             data-about-drift="portrait"
+            data-edge-shine
             className="w-full h-full border border-[var(--border)] bg-[var(--card)] flex flex-col overflow-hidden will-change-transform"
           >
+            <span className="edge-shine-ring" aria-hidden="true" />
             <div className="relative w-full aspect-[4/5] lg:aspect-auto lg:flex-1 lg:min-h-[420px] overflow-hidden bg-[var(--secondary)]">
               <img
                 src="/assets/aistudio/Gemini_Generated_Image_jvacxijvacxijvac_c1f1de25.png"

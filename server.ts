@@ -4,6 +4,12 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
+import {
+  buildRobotsTxt,
+  buildSitemapXml,
+  fetchPublishedPostsForServer,
+  injectInsightsSeoHtml,
+} from './src/lib/seoServer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -228,16 +234,73 @@ async function startServer() {
     }
   });
 
+  const resolveOrigin = (req: express.Request): string => {
+    const envUrl = process.env.APP_URL?.trim();
+    if (envUrl && /^https?:\/\//.test(envUrl)) return envUrl.replace(/\/$/, '');
+    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol;
+    const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host') || `localhost:${PORT}`;
+    return `${proto}://${host}`;
+  };
+
+  app.get('/robots.txt', (req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buildRobotsTxt(resolveOrigin(req)));
+  });
+
+  app.get('/sitemap.xml', async (req, res) => {
+    try {
+      const posts = await fetchPublishedPostsForServer();
+      const xml = buildSitemapXml(resolveOrigin(req), posts);
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.send(xml);
+    } catch {
+      res.status(500).send('Unable to generate sitemap.');
+    }
+  });
+
   if (!IS_PROD) {
     const { createServer } = await import('vite');
     const vite = await createServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
+    app.get(['/insights', '/insights/', '/insights/:slug', '/insights/:slug/'], async (req, res, next) => {
+      try {
+        const indexPath = path.resolve(__dirname, 'index.html');
+        const rawTemplate = fs.readFileSync(indexPath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const { html, status } = await injectInsightsSeoHtml(
+          transformed,
+          req.originalUrl,
+          resolveOrigin(req),
+        );
+        res.status(status).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
+    app.get(['/insights', '/insights/', '/insights/:slug', '/insights/:slug/'], async (req, res) => {
+      const indexFile = path.join(distDir, 'index.html');
+      if (!fs.existsSync(indexFile)) {
+        res.status(404).send('Build output not found.');
+        return;
+      }
+      const rawTemplate = fs.readFileSync(indexFile, 'utf-8');
+      const { html, status } = await injectInsightsSeoHtml(
+        rawTemplate,
+        req.originalUrl,
+        resolveOrigin(req),
+      );
+      res.status(status).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+    });
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {

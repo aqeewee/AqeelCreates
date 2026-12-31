@@ -15,6 +15,14 @@ function wrapIndex(index: number, length: number): number {
   return ((index % length) + length) % length;
 }
 
+function formatVideoTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
 interface VideoCarouselProps {
   items: ProjectItem[];
   format: ProjectFormat;
@@ -33,6 +41,7 @@ interface CarouselSlideVideoProps {
   volume: number;
   onAutoplayMuted: () => void;
   onTogglePlay: () => void;
+  onTimeInfo?: (current: number, duration: number) => void;
   onError: () => void;
 }
 
@@ -45,6 +54,7 @@ function CarouselSlideVideo({
   volume,
   onAutoplayMuted,
   onTogglePlay,
+  onTimeInfo,
   onError,
 }: CarouselSlideVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -101,6 +111,9 @@ function CarouselSlideVideo({
         } catch {
           // Ignore seek errors before metadata loads
         }
+        if (onTimeInfo && Number.isFinite(el.duration) && el.duration > 0) {
+          onTimeInfo(0, el.duration);
+        }
       }
       if (shouldPlay) {
         attemptPlay(el);
@@ -135,6 +148,9 @@ function CarouselSlideVideo({
       onLoadedMetadata={(e) => {
         const el = e.currentTarget;
         el.volume = Math.max(0, Math.min(1, volume));
+        if (isActive && onTimeInfo) {
+          onTimeInfo(el.currentTime || 0, Number.isFinite(el.duration) ? el.duration : 0);
+        }
         if (!isActive) {
           el.pause();
           el.muted = true;
@@ -153,6 +169,12 @@ function CarouselSlideVideo({
           attemptPlay(el);
         } else {
           el.pause();
+        }
+      }}
+      onTimeUpdate={(e) => {
+        if (isActive && onTimeInfo) {
+          const el = e.currentTarget;
+          onTimeInfo(el.currentTime || 0, Number.isFinite(el.duration) ? el.duration : 0);
         }
       }}
       onLoadedData={(e) => {
@@ -206,7 +228,12 @@ export function VideoCarousel({
   const [volume, setVolume] = useState(DEFAULT_VOLUME);
   const lastVolumeRef = useRef(DEFAULT_VOLUME);
   const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
+  const [activeTime, setActiveTime] = useState({ current: 0, duration: 0 });
   const total = items.length;
+
+  useEffect(() => {
+    setActiveTime({ current: 0, duration: 0 });
+  }, [stepIndex]);
 
   useEffect(() => {
     const node = containerRef.current;
@@ -415,7 +442,8 @@ export function VideoCarousel({
               }}
             >
               <div className="short-slide-drift" data-drift-offset={offset}>
-                <div className="short-slide-media">
+                <div className="short-slide-media" data-edge-shine>
+                  <span className="edge-shine-ring" aria-hidden="true" />
                   {!isFar && hasVideo && project.video ? (
                     <CarouselSlideVideo
                       src={project.video}
@@ -426,6 +454,9 @@ export function VideoCarousel({
                       volume={volume}
                       onAutoplayMuted={() => setMuted(true)}
                       onTogglePlay={togglePlay}
+                      onTimeInfo={(current, duration) =>
+                        setActiveTime({ current, duration })
+                      }
                       onError={() =>
                         setFailedVideos((prev) => ({
                           ...prev,
@@ -438,6 +469,17 @@ export function VideoCarousel({
                   )}
 
                   {isActive && hasVideo && (
+                    <div
+                      aria-label={`Video time ${formatVideoTime(activeTime.current)} of ${formatVideoTime(activeTime.duration)}`}
+                      className="absolute top-4 right-4 z-10 inline-flex items-center h-7 px-2.5 bg-black/45 text-white/95 text-[11px] font-medium tabular-nums backdrop-blur-sm border border-white/20 pointer-events-none select-none"
+                    >
+                      {formatVideoTime(activeTime.current)}
+                      <span className="mx-1 text-white/50">/</span>
+                      {formatVideoTime(activeTime.duration)}
+                    </div>
+                  )}
+
+                  {isActive && hasVideo && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -446,7 +488,7 @@ export function VideoCarousel({
                       }}
                       aria-label={userPaused ? 'Play video' : 'Pause video'}
                       title={userPaused ? 'Play video' : 'Pause video'}
-                      className="absolute top-4 left-4 z-10 w-9 h-9 inline-flex items-center justify-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
+                      className="absolute bottom-4 left-4 z-10 w-9 h-9 inline-flex items-center justify-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
                     >
                       {userPaused ? (
                         <Play className="w-4 h-4 fill-current" />
@@ -458,7 +500,7 @@ export function VideoCarousel({
 
                   {isActive && (
                     <div
-                      className="video-audio-control absolute top-4 right-4 z-10 flex items-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
+                      className="video-audio-control absolute bottom-4 right-4 z-10 flex items-center bg-black/45 text-white backdrop-blur-sm border border-white/20 transition-colors hover:bg-black/65"
                       onClick={(e) => e.stopPropagation()}
                       onPointerDown={(e) => e.stopPropagation()}
                     >

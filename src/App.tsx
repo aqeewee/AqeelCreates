@@ -12,10 +12,13 @@ import {
   SkillsSection,
 } from './components/PortfolioSections';
 import { ProjectCard, ProjectPosterArt } from './components/ProjectCard';
+import { SeoHead } from './components/SeoHead';
 import { SiteLayout } from './components/SiteLayout';
 import { CASE_STUDY_SECTIONS, PROJECTS } from './data/portfolio';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
+import { InsightArticlePage } from './pages/InsightArticlePage';
+import { InsightsPage } from './pages/InsightsPage';
 
 function HomePage({ onNavigate }: { onNavigate: (path: string) => void }) {
   return (
@@ -185,12 +188,14 @@ function CaseStudyPage({
           </div>
 
           <div
+            data-edge-shine
             className={`mx-auto mb-10 border border-[var(--border)] overflow-hidden ${
               project.format === 'short'
                 ? 'w-full max-w-sm aspect-[9/16]'
                 : 'w-full max-w-5xl aspect-video'
             }`}
           >
+            <span className="edge-shine-ring" aria-hidden="true" />
             {project.poster && !imgFailed ? (
               <img
                 src={project.poster}
@@ -345,30 +350,99 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const normalizedPath = pathname !== '/' ? pathname.replace(/\/+$/, '') : '/';
+
   const renderContent = () => {
-    if (pathname === '/auth') {
-      return <AuthPage onNavigate={navigate} />;
+    if (normalizedPath === '/auth') {
+      return (
+        <>
+          <SeoHead
+            title="Sign in — aqeel creates Studio"
+            description="Private administrator sign-in."
+            robots="noindex, nofollow"
+          />
+          <AuthPage onNavigate={navigate} />
+        </>
+      );
     }
-    if (pathname === '/admin') {
-      return <AdminPage onNavigate={navigate} />;
+    if (normalizedPath === '/admin') {
+      return (
+        <>
+          <SeoHead
+            title="Studio Admin — aqeel creates"
+            description="Private studio management dashboard."
+            robots="noindex, nofollow"
+          />
+          <AdminPage onNavigate={navigate} />
+        </>
+      );
     }
 
-    let page = <HomePage onNavigate={navigate} />;
-    if (pathname === '/work') {
+    let page: React.ReactNode;
+    if (normalizedPath === '/') {
+      page = <HomePage onNavigate={navigate} />;
+    } else if (normalizedPath === '/insights') {
+      page = <InsightsPage onNavigate={navigate} />;
+    } else if (normalizedPath.startsWith('/insights/')) {
+      const slug = decodeURIComponent(normalizedPath.slice('/insights/'.length));
+      page = <InsightArticlePage slug={slug} onNavigate={navigate} />;
+    } else if (normalizedPath === '/work') {
       page = <WorkPage onNavigate={navigate} />;
-    } else if (pathname.startsWith('/work/')) {
-      const slug = pathname.replace('/work/', '').replace(/\/$/, '');
+    } else if (normalizedPath.startsWith('/work/')) {
+      const slug = normalizedPath.slice('/work/'.length);
       page = <CaseStudyPage slug={slug} onNavigate={navigate} />;
-    } else if (pathname === '/about') {
+    } else if (normalizedPath === '/about') {
       page = <AboutPage />;
-    } else if (pathname === '/services') {
+    } else if (normalizedPath === '/services') {
       page = <ServicesPage />;
-    } else if (pathname === '/contact') {
+    } else if (normalizedPath === '/contact') {
       page = <ContactSection />;
+    } else {
+      page = (
+        <>
+          <SeoHead
+            title="Page not found | aqeel creates"
+            description="The page you were looking for could not be found."
+            robots="noindex, nofollow"
+          />
+          <section className="page-width py-24 sm:py-32 text-center flex flex-col items-center">
+            <span className="eyebrow mb-4">404 · Not found</span>
+            <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tight mb-4">
+              Page not found<span className="text-primary">.</span>
+            </h1>
+            <p className="text-sm sm:text-base text-muted-foreground max-w-md mb-8">
+              The link may be outdated or the page may have moved.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/');
+                }}
+                className="inline-flex items-center gap-2 h-11 px-6 bg-primary text-primary-foreground text-xs font-semibold"
+              >
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                Back home
+              </a>
+              <a
+                href="/insights/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/insights/');
+                }}
+                className="inline-flex items-center gap-2 h-11 px-6 border border-[var(--border)] bg-[var(--card)] text-xs font-semibold hover:border-primary"
+              >
+                Browse Insights
+              </a>
+            </div>
+          </section>
+        </>
+      );
     }
 
     return (
-      <SiteLayout currentPath={pathname} onNavigate={navigate}>
+      <SiteLayout currentPath={normalizedPath} onNavigate={navigate}>
         {page}
       </SiteLayout>
     );

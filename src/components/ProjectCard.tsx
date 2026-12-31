@@ -58,12 +58,14 @@ export function ProjectCard({
   return (
     <a
       href={`/work/${project.slug}`}
+      data-edge-shine
       onClick={(e) => {
         e.preventDefault();
         onNavigate(`/work/${project.slug}`);
       }}
-      className="group block border border-[var(--border)] bg-[var(--card)] hover:border-primary transition-colors overflow-hidden"
+      className="group block border border-[var(--border)] bg-[var(--card)] transition-colors overflow-hidden"
     >
+      <span className="edge-shine-ring" aria-hidden="true" />
       <div
         className={`relative overflow-hidden ${
           compact ? 'aspect-[4/3]' : 'aspect-[4/5]'

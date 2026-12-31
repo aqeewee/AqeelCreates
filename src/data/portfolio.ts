@@ -10,6 +10,19 @@ export interface ProjectItem {
   number: string;
   poster?: string;
   video?: string;
+  published?: boolean;
+  showInHomepageCarousel?: boolean;
+}
+
+export function getPublishedShortFormProjects(
+  projects: readonly ProjectItem[] = PROJECTS,
+): ProjectItem[] {
+  return projects.filter(
+    (project) =>
+      project.format === 'short' &&
+      project.published !== false &&
+      project.showInHomepageCarousel !== false,
+  );
 }
 
 export const PROJECTS: ProjectItem[] = [
